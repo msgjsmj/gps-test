@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#7b341e">
+  <meta name="theme-color" content="#0062F5">
   <title>궁궐 방문 체크</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
@@ -17,7 +17,7 @@
     <h1 id="title">방문 체크</h1>
     <button id="progress" class="chip" type="button" aria-label="방문 기록 보기">0 / 0</button>
     <button id="open-help" class="icon-btn" type="button" aria-label="사용법">?</button>
-    <button id="open-settings" class="icon-btn" type="button" aria-label="설정">⚙︎</button>
+    <button id="open-settings" class="icon-btn" type="button" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="9" cy="18" r="2" fill="white"/></svg></button>
   </header>
 
   <main id="map" aria-label="지도"></main>
@@ -29,7 +29,7 @@
       <p id="preview-sub" class="sub"></p>
     </div>
     <button id="preview-action" class="secondary" type="button" hidden></button>
-    <p class="app-version"></p>
+    
   </section>
 
   <div id="toast" class="toast" role="status" hidden></div>
@@ -53,14 +53,18 @@
   </dialog>
 
   <section id="start" class="overlay start">
+    <div class="start-content">
     <h2 id="start-title">방문 체크</h2>
-    <p id="start-note">덕수궁을 걸으며 물음표(?) 구역에 들어가면, 그곳의 사진과 설명이 자동으로 열려요.</p>
+    <p id="start-note">걷다 보면,
+궁의 이야기가 열려요.</p>
+    <p class="intro">지도 속 물음표 가까이에 잠시 머물러 보세요.<br>그곳의 사진과 쉬운 설명을 만나게 돼요.</p>
     <button id="start-gps" class="primary big" type="button" disabled>현장에서 시작</button>
-    <p class="sub">실제 GPS·나침반으로 걸어요. 덕수궁이 아니어도 돼요 — 동네 공원에 건물 배치를 옮겨 체험할 수 있어요. 위치·방향 권한을 지금 물어봐요.</p>
-    <button id="start-sim" class="secondary big" type="button" disabled>시뮬레이션으로 둘러보기</button>
-    <p class="sub">지도를 탭한 곳을 내 위치로 써요. 탭하고 잠시 기다리면 열려요.</p>
-    <button id="start-help" class="link-btn" type="button">처음이라면 — 사용법 보기</button>
-    <p class="app-version"></p>
+    <p class="sub">위치와 방향을 사용해요. 동네 공원에서도 체험할 수 있어요.</p>
+    <button id="start-sim" class="secondary big" type="button" disabled>지도로 먼저 둘러보기</button>
+    <p class="sub sim-note">지도를 눌러 원하는 곳으로 이동해요.</p>
+    <div class="start-divider"></div>
+    <button id="start-help" class="link-btn" type="button">사용법 보기</button>
+    </div>
   </section>
 
 
@@ -104,16 +108,16 @@
 
   <dialog id="card" class="card" tabindex="-1">
     <form method="dialog">
-      <div id="card-photos" class="card-photos" hidden></div>
-      <p id="card-fresh" class="card-fresh" hidden>🔓 새로 열렸어요</p>
+      <p id="card-fresh" class="card-fresh" hidden>새로 만난 곳</p>
       <h2 id="card-name"></h2>
       <p id="card-summary" class="card-summary"></p>
+      <div id="card-photos" class="card-photos" hidden></div>
       <details id="card-more" class="card-more">
         <summary><span id="card-more-label">더 자세히 읽기</span></summary>
         <div id="card-body" class="card-body"></div>
         <div id="card-footnotes"></div>
       </details>
-      <div class="card-actions"><button class="primary" value="close">닫기</button></div>
+      <div class="card-actions"><button class="quiet" value="close">지도로 돌아가기</button></div>
     </form>
   </dialog>
 
@@ -126,7 +130,7 @@
       <details>
         <summary><strong>집에서 둘러보기</strong> — 시뮬레이션</summary>
         <ol>
-          <li>시작 화면에서 "시뮬레이션으로 둘러보기"</li>
+          <li>시작 화면에서 "지도로 먼저 둘러보기"</li>
           <li>회색 <strong>?</strong>를 탭하면 그 구역의 보는 자리로 옮겨 가요. 그대로 3초 두면 열리고 설명 카드가 떠요.</li>
           <li>지도의 다른 곳을 탭하면 그곳이 내 위치예요. 시뮬레이션은 방향 없이 위치만으로 판단해요.</li>
         </ol>
@@ -183,13 +187,6 @@
   <script>
     // Plain script: runs even when the app's modules never start, so the start screen is never a dead end.
     (function () {
-      // Version = when this page was deployed. GitHub Pages stamps every file of a deploy with the
-      // build time as Last-Modified, so this changes on every deploy with nothing to bump by hand.
-      // Set here (not in the app modules) so it shows even when the app fails to start.
-      var built = new Date(document.lastModified);
-      var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-      var version = isNaN(built) ? '' : '버전 ' + built.getFullYear() + '.' + pad(built.getMonth() + 1) + '.' + pad(built.getDate()) + ' ' + pad(built.getHours()) + ':' + pad(built.getMinutes());
-      document.querySelectorAll('.app-version').forEach(function (el) { el.textContent = version; });
       var HEALED_AT = 'gps-test:healedAt';
       // GitHub Pages lets a browser cache each file for 10 minutes, so right after a deploy a phone can
       // run new files mixed with stale ones, which breaks start-up — and a normal reload keeps the stale

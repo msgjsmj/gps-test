@@ -6,21 +6,24 @@ import { centroid, toGeo, toLocal } from './geo.js';
 const L = window.L;
 
 // Base map is one swappable layer (later: a saved area map overlay).
+const theme = getComputedStyle(document.documentElement);
+const token = (name) => theme.getPropertyValue(name).trim();
+
 const BASE_TILES = {
   url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   options: { maxNativeZoom: 19, maxZoom: 21, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' },
 };
 
 export const STYLE = { // also paints the legend in the help dialog
-  boundary: { color: '#8a5a2b', weight: 2, dashArray: '6 6', fill: false, interactive: false },
-  locked: { color: '#718096', weight: 1.5, dashArray: '4 4', fillColor: '#a0aec0', fillOpacity: 0.5, interactive: false },
+  boundary: { color: token('--muted'), weight: 2, dashArray: '6 6', fill: false, interactive: false },
+  locked: { color: token('--muted'), weight: 1.5, dashArray: '4 4', fillColor: '#a0aec0', fillOpacity: 0.5, interactive: false },
   area: { color: '#2f855a', weight: 2, fillColor: '#68d391', fillOpacity: 0.4, interactive: false },
   visited: { color: '#276749', weight: 2, fillColor: '#38a169', fillOpacity: 0.55 },
-  building: { color: '#c05621', weight: 2, fillColor: '#ed8936', fillOpacity: 0.25 }, // a building in no area
+  building: { color: token('--muted'), weight: 2, fillColor: token('--line'), fillOpacity: 0.25 }, // a building in no area
   current: { color: '#d69e2e', weight: 4 },
-  accuracy: { color: '#3182ce', weight: 1, fillOpacity: 0.12, interactive: false },
-  dot: { radius: 7, color: '#fff', weight: 2, fillColor: '#3182ce', fillOpacity: 1, interactive: false },
-  heading: { color: '#3182ce', weight: 0, fillOpacity: 0.35, interactive: false },
+  accuracy: { color: token('--brand'), weight: 1, fillOpacity: 0.12, interactive: false },
+  dot: { radius: 7, color: '#fff', weight: 2, fillColor: token('--brand'), fillOpacity: 1, interactive: false },
+  heading: { color: token('--brand'), weight: 0, fillOpacity: 0.35, interactive: false },
 };
 
 const LABEL = { permanent: true, direction: 'center', className: 'bldg-label' };
