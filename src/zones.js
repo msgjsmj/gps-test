@@ -29,6 +29,7 @@ export function alignedFacing(footprint, facingDeg, maxAlign = ZONE_DEFAULTS.max
 
 // One trapezoid per facing bearing, starting at the building's front face.
 export function buildZones(building, params = ZONE_DEFAULTS) {
+  if (building.visitZone) return [building.visitZone];
   return building.facing.map((coarse) => {
     const facingDeg = alignedFacing(building.footprint, coarse, params.maxAlign);
     const f = [Math.sin(facingDeg * DEG), Math.cos(facingDeg * DEG)]; // forward

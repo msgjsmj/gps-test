@@ -4,14 +4,19 @@ import { existsSync, readFileSync } from 'node:fs';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url)));
 const area = read('deoksugung.json');
-const guide = read('deoksugung-guide.json');
+const buildings = read('building-guide.json');
+const english = read('building-guide-en.json');
 
-test('every building opens a description with text', () => {
-  const places = new Map(guide.places.map((p) => [p.key, p]));
+test('every building has its own sourced description', () => {
+  const summaries = new Set();
   for (const b of area.buildings) {
-    const place = places.get(guide.buildingPlace[b.id]);
-    assert.ok(place, `${b.id} has no description (add it to BUILDING_PLACE in tools/import-guide.mjs)`);
-    assert.ok(place.summary && place.paragraphs.length, `${place.key} is empty`);
+    const description = buildings[b.id];
+    assert.ok(description?.summary.trim(), `${b.id} has no summary`);
+    assert.ok(!summaries.has(description.summary), `${b.id} reuses another building's summary`);
+    summaries.add(description.summary);
+    assert.ok(description.paragraphs.length && description.paragraphs.every((text) => text.trim()), `${b.id} has no full text`);
+    assert.ok(english[b.id]?.name && english[b.id].summary && english[b.id].paragraphs.length, `${b.id} has no English guide`);
+    assert.ok(description.sources.length && description.sources.every(({ label, url }) => label.trim() && new URL(url).protocol === 'https:'), `${b.id} lacks source links`);
   }
 });
 

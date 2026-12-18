@@ -1,28 +1,59 @@
-// Controller: holds state, turns sensor readings into judgments, opens areas, records openings.
+// Controller: holds state, turns sensor readings into judgments, opens building guides and records visits.
 
-import { AREA_DEFAULTS, buildAreas, createDwell, leadingArea } from './areas.js';
+import { AREA_DEFAULTS, createDwell, locateBuilding } from './areas.js';
 import { centroid, dist, normDeg, toGeo, toLocal } from './geo.js';
 import { JUDGE_DEFAULTS, PARAMS_VERSION, judge } from './judge.js';
-import { STYLE, createMapView } from './map-view.js';
+import { createMapView } from './map-view.js';
 import { requestHeadingPermission, watchHeading, watchPosition } from './sensors.js';
 import { exportPayload, isRealPlacement, statsByTest, testContext } from './stats.js';
 import { clearAll, loadSetting, loadVisits, requestPersistence, saveSetting, saveVisit } from './store.js';
 import { ZONE_DEFAULTS, withZones } from './zones.js';
+import { createStorySheet } from './story-sheet.js';
 
 const $ = (sel) => document.querySelector(sel);
+const params = new URLSearchParams(location.search);
+const preview = params.get('preview') === '1';
+const fieldTest = !preview && params.get('field') === '1';
+const languageCopy = {
+  ko: {
+    brand: '덕수궁 쉬운 안내', map: '덕수궁 지도', locate: '내 위치',
+    locationIntro: '건물에 가까워지면 이야기가 화면에 나타나요. 한 번 열린 이야기는 지도에서 다시 눌러 읽을 수 있어요.',
+    mapOnly: '지도만 보기',
+    museum: '국립현대미술관 덕수궁', storyEntry: '덕수궁 이야기', settings: '체험 설정',
+    language: '🇰🇷 한국어', nearby: '가까이 가면 사진과 설명을 볼 수 있어요.',
+    photo: '사진', loadingPhoto: '사진을 불러오는 중이에요.', noPhoto: '사진을 불러오지 못했어요.', retryPhoto: '사진 다시 불러오기',
+    denied: '위치를 허용하면 내 위치와 가까운 건물 안내를 볼 수 있어요.',
+    noFix: '위치를 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.',
+    tryHere: '이 건물 앞에 가상으로 이동', loadError: '안내를 불러오지 못했어요. 새로고침해 주세요.',
+  },
+  en: {
+    brand: 'Deoksugung Easy Guide', map: 'Deoksugung Palace map', locate: 'My location',
+    locationIntro: 'A story appears when you get close to a building. You can tap it on the map to read it again.',
+    mapOnly: 'View map only',
+    museum: 'MMCA Deoksugung', settings: 'Preview settings',
+    language: '🇬🇧 English', nearby: 'Get closer to see photos and read the guide.',
+    photo: 'Photo', loadingPhoto: 'Loading photo…', noPhoto: 'The photo could not be loaded.', retryPhoto: 'Reload photo',
+    denied: 'Allow location access to see where you are and get guides to nearby buildings.',
+    noFix: 'Finding your location. Try again in a moment.',
+    tryHere: 'Try walking up to this building', loadError: 'The guide could not load. Please refresh.',
+  },
+};
+let language = loadSetting('language', null);
+if (!Object.hasOwn(languageCopy, language)) language = navigator.language?.startsWith('ko') ? 'ko' : 'en';
+const copy = () => languageCopy[language];
 
 // Readings older than this are treated as missing rather than silently reused.
 const MAX_FIX_AGE = 30_000;
-const WARN_FIX_AGE = 10_000;
 const MAX_HEADING_AGE = 3_000;
 
 const state = {
   area: null,
+  mapDetails: null,
   areaHash: '',
   buildings: [],
-  guide: null, // place descriptions + which place each building opens (data/deoksugung-guide.json)
-  areas: [], // what a visitor unlocks: one per place with buildings here
-  photos: {}, // building id → { file, author, license, licenseUrl, page } (data/building-photos.json)
+  buildingGuide: {},
+  englishGuide: {},
+  photos: null, // null until loaded, including when a request failed
   placement: null,
   mode: 'sim',
   sim: { point: null, accuracy: 10 }, // no heading: simulation judges by position only
@@ -32,45 +63,77 @@ const state = {
   visits: [], // records: area openings (and shots from before 2026-10-20), metadata only
 };
 
-let quietRender = false; // a refresh whose map changes should not animate
 let dwell = createDwell(AREA_DEFAULTS.dwellMs);
 // A new test (mode or placement) or a reset starts the wait over, so standing still re-opens nothing stale.
 const rearm = () => (dwell = createDwell(AREA_DEFAULTS.dwellMs));
 
+let selectedBuilding = null;
+let activeGuide = null;
+let returnToCompactGuide = false;
+let returnToCompactStory = false;
+let returnStoryFocus = false;
+let locationEntry = null;
+const storySheet = createStorySheet($('#palace-story'), {
+  expandOnContentTap: true,
+  onExpand: () => showStory(),
+  onCollapse: () => leaveStory({ compact: true }),
+  onDismiss: (event) => leaveStory({ keyboard: event.type !== 'click' || event.detail === 0 }),
+});
+const guideSheet = createStorySheet($('#card'), {
+  building: true,
+  expandOnContentTap: true,
+  onExpand: () => {
+    guideSheet.expand();
+    history.pushState({ guide: activeGuide, compactGuide: true }, '');
+  },
+  onCollapse: () => {
+    returnToCompactGuide = true;
+    history.back();
+  },
+  onDismiss: leaveGuide,
+  label: (text) => language === 'en' ? ({
+    '자세히 보기': 'Read more',
+    '건물 안내 줄이기': 'Collapse building guide',
+    '닫고 지도 보기': 'Close and return to map',
+  })[text] ?? text : text,
+});
+
 const view = createMapView($('#map'), {
   onMapClick: tapMap,
-  // A building or "?": while placing it is just a spot on the map; in simulation it steps into that
-  // area; in the field it opens the area's card once the area is open.
-  onBuildingClick: (id, point) => tapShape(state.guide.buildingPlace[id], point, id),
-  onAreaClick: (key, point) => tapShape(key, point),
+  onBuildingClick: selectBuilding,
   onLocate() {
     const obs = observe();
-    if (obs) return view.panTo(obs.point);
-    if (state.mode === 'sim') return toast('먼저 지도를 탭해서 위치를 정하세요');
-    const retried = retryGps();
-    toast(state.gps.error ?? (retried ? GPS_RETRIED : '아직 위치를 못 잡았어요'));
+    if (obs) return view.panTo(obs.point, undefined, storySheet.inset() + guideSheet.inset());
+    if (state.mode === 'gps') requestLocation();
+    else showLocationEntry('intro');
   },
 });
 
 function tapMap(point) {
   if (state.placing) return placeAt(toGeo(state.placement, point));
-  if (state.mode !== 'sim') return;
-  state.sim.point = point;
+  if (locationEntry) return;
+  if (storySheet.stage() === 'compact') storySheet.close();
+  if (activeGuide) closeGuide();
+  selectedBuilding = null;
+  view.select(null);
+  if (state.mode === 'sim') state.sim.point = point;
   refresh();
 }
 
-function tapShape(key, point, buildingId) {
-  if (state.placing || !key) return tapMap(point);
-  if (state.mode === 'sim') return stepInto(key);
-  if (openedKeys().has(key)) return showCard(key, { first: buildingId });
-  toast('아직 안 가 본 곳이에요 — 가까이 가서 건물 쪽을 바라보면 열려요');
+function selectBuilding(id, point) {
+  if (state.placing) return tapMap(point);
+  if (locationEntry) showLocationEntry(null);
+  if (storySheet.stage() === 'compact') storySheet.close();
+  if (openedKeys().has(id)) return showGuide(id);
+  if (activeGuide) closeGuide();
+  selectedBuilding = id;
+  view.select(id);
+  refresh();
 }
 
-// Simulation: an area's "?" can sit between its buildings, outside every viewing zone. Tapping it puts
-// the visitor at the area's first viewing spot instead.
-function stepInto(key) {
-  const b = state.buildings.find((x) => x.id === areaOf(key).buildingIds[0]);
-  state.sim.point = centroid(b.zones[0]);
+// Preview mode can place a simulated visitor at the building's normal viewing spot.
+function stepInto(id) {
+  state.sim.point = centroid(state.buildings.find((b) => b.id === id).zones[0]);
   refresh();
 }
 
@@ -85,7 +148,9 @@ const validPlacement = (p) => Number.isFinite(p?.anchor?.lat) && Number.isFinite
 function setPlacement(next, { save = true } = {}) {
   state.placement = next;
   if (save) saveSetting(placementKey(), next);
-  view.setArea(state.area, state.buildings, next, state.areas);
+  view.setArea(state.area, state.mapDetails, state.buildings, next);
+  view.setLanguage(buildingName, copy());
+  view.select(selectedBuilding);
   $('#rotation').value = next.rotationDeg;
   $('#rotation-out').textContent = next.rotationDeg;
   const offKm = dist(toLocal(realPlacement(), next.anchor), [0, 0]) / 1000;
@@ -93,13 +158,14 @@ function setPlacement(next, { save = true } = {}) {
     ? `실제 위치 (${state.area.name})`
     : `옮김 · 실제 위치에서 ${offKm.toFixed(1)}km · 회전 ${next.rotationDeg}°`;
   rearm();
-  quietRender = true; // redrawn shapes are not openings
   refresh();
-  quietRender = false;
 }
 
 // Placing happens on the map itself (a bar over it), so the layout stays visible while it moves.
-const fitUnderBar = () => view.fit({ top: state.placing ? $('#place-bar').offsetHeight : 0 });
+const fitUnderBar = () => view.fit({
+  top: state.placing ? $('#place-bar').offsetHeight : 0,
+  bottom: storySheet.inset(),
+});
 
 function startPlacing() {
   $('#settings').close();
@@ -134,7 +200,7 @@ function placeAt({ lat, lng }, { fit = false } = {}) {
 // The placement bar's "내 위치를 중심으로" and the preview's one-tap action both land here.
 function placeOnMe() {
   const fix = state.gps.fix;
-  if (!fix || Date.now() - fix.receivedAt > MAX_FIX_AGE) return toast(noFixMessage());
+  if (!fix || Date.now() - fix.receivedAt > MAX_FIX_AGE) return toast(copy().noFix);
   if (fix.accuracy > PLACE_MAX_ACCURACY) {
     view.panTo(toLocal(state.placement, fix), 17);
     return toast(`위치 오차가 커요(±${Math.round(fix.accuracy)}m) — 지도를 내 위치(파란 점)로 옮겼어요. 내가 선 곳을 탭하거나, 오차가 줄면 다시 누르세요`);
@@ -157,6 +223,7 @@ function resetPlacement() {
 // heading.value is a TRUE-north bearing (magnetic readings are corrected by the
 // area's declination); simulation has none, so it judges by position only.
 function observe() {
+  if (state.mode === 'map') return null;
   const now = Date.now();
   let fix;
   if (state.mode === 'sim') {
@@ -207,97 +274,78 @@ function judgeBoth(obs, { preview = false } = {}) {
   return { position, heading };
 }
 
-// The area the visitor is in, by position alone, and whether the phone also points at it (the
-// position+heading judgment leads the same area clearly): then its dwell runs faster.
-function locate(j) {
-  const lead = leadingArea(j.position, state.guide.buildingPlace);
-  const current = lead && lead.p >= AREA_DEFAULTS.minProbability ? lead.key : null;
-  const aim = current && j.heading && leadingArea(j.heading, state.guide.buildingPlace);
-  return { current, p: lead?.p ?? 0, aimed: !!aim && aim.key === current && aim.p >= AREA_DEFAULTS.aimProbability };
+// Location wins the building; heading can only shorten that building's wait.
+const currentTest = () => testContext({ mode: state.mode === 'map' ? 'gps' : state.mode, placement: state.placement, blind: false }, state.area.anchor);
+const currentOpenings = () => state.visits.filter((v) => v.kind === 'open' && testContext(v, state.area.anchor) === currentTest());
+const visitedBuilding = (v) => state.buildingGuide[v.buildingId] ? v.buildingId : null;
+function openedKeys() {
+  const opened = new Set(currentOpenings().map(visitedBuilding).filter(Boolean));
+  // The field QR is handed out inside the gate, so its guide is available without a GPS reading.
+  if (fieldTest) opened.add('daehanmun');
+  return opened;
 }
 
-// ---- rendering ------------------------------------------------------------
+let previewAction = null;
 
-const areaOf = (key) => state.areas.find((a) => a.key === key);
-// Progress and map colours cover only the current test: same mode and same placement (a
-// relocated anchor rounded to ~10 m, so small rotation tweaks don't split it).
-const currentTest = () => testContext({ mode: state.mode, placement: state.placement, blind: false }, state.area.anchor);
-const inCurrentTest = (v) => testContext(v, state.area.anchor) === currentTest();
-const currentOpenings = () => state.visits.filter((v) => v.kind === 'open' && inCurrentTest(v));
-const openedKeys = () => new Set(currentOpenings().map((v) => v.placeId));
-const secondsAgo = (t) => Math.round((Date.now() - t) / 1000);
-// " (N초 전)" once a fix is old enough that the visitor may have moved since (simulated fixes are always fresh).
-const ageNote = (fix) => (Date.now() - fix.receivedAt > WARN_FIX_AGE ? ` (${secondsAgo(fix.receivedAt)}초 전)` : '');
-
-// [headline, details, one-tap action?] for the sheet under the map.
-function sheetText(obs, current, aimed, opened, here) {
-  if (!obs) {
-    if (state.mode === 'sim') return ['지도를 탭해서 내 위치를 정하세요', ''];
-    if (state.gps.fix) return [`위치 신호가 끊겼어요 (${secondsAgo(state.gps.fix.receivedAt)}초 전)`, '하늘이 트인 곳에서 잠시 기다리거나 ◎를 눌러 다시 요청하세요'];
-    if (state.gps.error) return [state.gps.error, ''];
-    return ['위치를 찾는 중…', ''];
+function renderMapSheet(obs) {
+  if (activeGuide || locationEntry) {
+    $('#map-sheet').hidden = true;
+    previewAction = null;
+    return;
   }
-  // Accuracy first: a ±km fix would otherwise read as "you are far from the layout".
-  if (obs.fix.accuracy > POOR_ACCURACY) return poorAccuracy(obs);
-  const far = farFromLayout(obs);
-  if (state.placing) return ['건물 배치를 옮기는 중이에요', '지도를 탭하거나 "내 위치를 중심으로" → 회전으로 맞추고 완료'];
-  if (far) return far;
-  // Without a compass nothing speeds the opening up: say so, since it is invisible otherwise.
-  const compass = state.mode === 'gps' && obs.localHeading !== null;
-  const info = [`오차 ±${Math.round(obs.fix.accuracy)}m${ageNote(obs.fix)}`, state.mode === 'gps' && !compass && '나침반 없음'].filter(Boolean).join(' · ');
-  if (current && opened.has(current)) return [`지금 여기: ${areaOf(current).name}`, info, { label: '설명 보기', run: () => showCard(current, { first: here }) }];
-  const wait = current && `${Math.max(1, Math.ceil(dwell.remaining() / 1000))}초 뒤 열려요`;
-  if (current && aimed) return ['? 새로운 곳이에요 — 방향도 맞아요', `${wait} · ${info}`];
-  if (current) return ['? 새로운 곳이에요 — 잠시 그대로 있어 주세요', [wait, compass && '건물 쪽을 보면 더 빨리', info].filter(Boolean).join(' · ')];
-  if (opened.size === state.areas.length) return ['모든 곳을 열었어요 🎉', info];
-  return ['물음표(?) 구역으로 가 보세요', info];
-}
-
-function sensorText(obs) {
-  const parts = sensorParts(obs);
-  if (unsavedCount()) parts.push(`미저장 ${unsavedCount()}건`);
-  return parts.join(' · ');
-}
-
-function sensorParts(obs) {
-  if (state.mode === 'sim') return ['위치로만 판정'];
-  const parts = [];
-  const fix = state.gps.fix;
-  if (fix) parts.push(`GPS ±${Math.round(fix.accuracy)}m${ageNote(fix)}`);
-  if (state.gps.error && fix) parts.push(state.gps.error);
-  if (obs?.heading) {
-    const c = obs.heading.correction;
-    parts.push(`방향 ${Math.round(obs.heading.value)}°${c ? ` (가로 ${c > 0 ? '+' : ''}${c}°)` : ''}`);
+  let main = '';
+  let sub = '';
+  let action = null;
+  const buildingSelected = Boolean(selectedBuilding && !state.placing);
+  if (buildingSelected) {
+    main = buildingName(selectedBuilding);
+    sub = copy().nearby;
+    if (preview && state.mode === 'sim') action = { label: copy().tryHere, run: () => stepInto(selectedBuilding) };
+  } else if (state.gps.denied && state.mode === 'gps') {
+    main = copy().denied;
+  } else if (preview && state.mode === 'gps' && obs && !state.placing) {
+    const far = farFromLayout(obs);
+    if (far) [main, sub, action] = far;
   }
-  else if (state.compass.denied) parts.push('방향 권한 거부됨');
-  else if (state.compass.stop && state.compass.reading) parts.push('방향 끊김');
-  else if (state.compass.stop) parts.push(Date.now() - state.compass.startedAt > 5000 ? '나침반 응답 없음 — 폰을 8자로 움직여 보세요' : '방향 대기 중');
-  return parts;
+  $('#map-sheet').hidden = !main;
+  $('#map-sheet').classList.toggle('building-preview', buildingSelected);
+  $('#preview-close').hidden = !buildingSelected;
+  if ($('#preview-main').textContent !== main) $('#preview-main').textContent = main;
+  if ($('#preview-sub').textContent !== sub) $('#preview-sub').textContent = sub;
+  $('#preview-sub').hidden = !sub;
+  $('#preview-action').hidden = !action;
+  previewAction = action?.run ?? null;
+  if (action && $('#preview-action').textContent !== action.label) $('#preview-action').textContent = action.label;
 }
 
-let previewAction = null; // what the button under the sheet text does right now
+function closeBuildingPreview(event) {
+  const building = selectedBuilding;
+  selectedBuilding = null;
+  view.select(null);
+  renderMapSheet(observe());
+  if (event.type === 'keydown' || event.detail === 0) {
+    document.querySelector(`.building-label[data-building="${building}"]`)?.focus({ preventScroll: true });
+  }
+}
 
-// Judges where the visitor is (not while placing, not with a coarse or far-off fix: it costs up to
-// ~30 ms on a laptop, several times that on a phone), lets the area wait out its dwell (faster while
-// aimed at), draws, and opens an area whose time is up.
 function refresh() {
   const obs = observe();
-  const usable = obs && !state.placing && obs.fix.accuracy <= POOR_ACCURACY && !farFromLayout(obs);
-  const j = usable ? judgeBoth(obs, { preview: true }) : null;
-  const { current, p, aimed } = j ? locate(j) : { current: null, p: 0, aimed: false };
+  if (locationEntry === 'pending') {
+    if (state.gps.denied) showLocationEntry('denied');
+    else if (state.gps.error || (obs && obs.fix.accuracy > POOR_ACCURACY)) showLocationEntry('failed');
+    else if (obs) showLocationEntry(null);
+  }
+  if (locationEntry === 'failed' && obs?.fix.accuracy <= POOR_ACCURACY) showLocationEntry(null);
+  const usable = obs && !activeGuide && !state.placing && !document.hidden && !$('#map').inert &&
+    !document.querySelector('dialog[open]:not([data-stage="compact"])') &&
+    obs.fix.accuracy <= POOR_ACCURACY && !farFromLayout(obs);
+  const { current, p, aimed } = usable ? locateBuilding(judgeBoth(obs, { preview: true })) : { current: null, p: 0, aimed: false };
   const ready = dwell.update(current, Date.now(), aimed ? AREA_DEFAULTS.aimedSpeedup : 1);
   const opened = openedKeys();
-  view.setPosition(obs && { point: obs.point, accuracy: obs.fix.accuracy, heading: obs.localHeading });
-  view.render({ opened, current, animateKey: quietRender ? null : currentTest() }); // pulses only within one test
-  const [main, sub, action] = sheetText(obs, current, aimed, opened, j?.position.best);
-  $('#preview-main').textContent = main;
-  $('#preview-sub').textContent = sub;
-  previewAction = action?.run ?? null;
-  $('#preview-action').hidden = !action;
-  if (action) $('#preview-action').textContent = action.label;
-  $('#sensor-status').textContent = sensorText(obs);
-  $('#progress').textContent = `${opened.size} / ${state.areas.length}`;
-  if (ready && !opened.has(ready)) openArea(ready, obs, p, aimed);
+  view.setVisited(opened);
+  view.setPosition(obs && { point: obs.point, accuracy: obs.fix.accuracy });
+  renderMapSheet(obs);
+  if (ready && !opened.has(ready)) openBuilding(ready, obs, p, aimed);
 }
 
 // Sensor events arrive many times a second; redraw at most ~5 times a second.
@@ -322,7 +370,6 @@ const FAR_FROM_LAYOUT = 500; // meters from the layout centre; beyond this nothi
 const CACHED_FIX_AGE = 120_000; // ms by the fix's own clock; generous for clock skew
 const GPS_RETRIED = '위치를 다시 요청했어요 — 잠시 기다려 주세요';
 const PLACE_MAX_ACCURACY = 30; // meters; centering the layout on a worse fix misplaces it
-const LOCATION_HELP = 'iPhone: 설정 → 개인정보 보호 및 보안 → 위치 서비스 → Safari 웹 사이트 → "앱을 사용하는 동안", "정확한 위치" 켬\nAndroid Chrome: 주소창 왼쪽 아이콘 → 권한 → 위치 허용, 그리고 설정 → 애플리케이션 → Chrome → 권한 → 위치 → "정확한 위치 사용" 켬\n그다음 페이지를 새로고침하세요.';
 
 function startGps() {
   if (state.gps.stop) return;
@@ -333,6 +380,7 @@ function startGps() {
   state.gps.watchedAt = Date.now();
   state.gps.stop = watchPosition(
     (fix) => {
+      if (document.hidden) return;
       // After the page was hidden, a fix stamped no later than the last one seen before
       // hiding is a cached pre-lock position (iOS replays it on resume): ignore it.
       if (fix.at <= state.gps.staleBefore) return;
@@ -347,10 +395,11 @@ function startGps() {
       state.gps.lastFixAt = fix.receivedAt;
       state.gps.fix = fix;
       state.gps.error = null;
+      state.gps.denied = false;
       if (!state.gps.centered) {
         state.gps.centered = true;
         const point = toLocal(state.placement, fix);
-        if (dist(point, [0, 0]) < 2000) view.panTo(point); // farther: the sheet explains
+        if (dist(point, [0, 0]) < 2000 && !locationEntry && storySheet.stage() !== 'compact') view.panTo(point);
       }
       scheduleRefresh();
     },
@@ -360,7 +409,7 @@ function startGps() {
         // denied: the watch is dead; a later tap on ◎ or a mode switch retries
         state.gps.stop?.();
         state.gps.stop = null;
-        notice('위치 권한이 꺼져 있어요', LOCATION_HELP);
+        state.gps.denied = true;
       }
       scheduleRefresh();
     },
@@ -369,7 +418,7 @@ function startGps() {
 
 function stopGps() {
   state.gps.stop?.();
-  Object.assign(state.gps, { stop: null, fix: null, error: null, centered: false, lastAt: 0, staleBefore: 0, droppedCached: false, watchedAt: 0, lastFixAt: 0 });
+  Object.assign(state.gps, { stop: null, fix: null, error: null, denied: false, centered: false, lastAt: 0, staleBefore: 0, droppedCached: false, watchedAt: 0, lastFixAt: 0 });
 }
 
 // A watch can go quiet without any error (e.g. after the page sat in the background). Restart one
@@ -385,19 +434,12 @@ function restartQuietGps() {
   return true;
 }
 
-// ◎: restart a quiet watch, or start a dead one (after a denial or a failed start). True if it restarted.
-function retryGps() {
-  const restarted = restartQuietGps();
-  startGps();
-  return restarted;
-}
-
 // Must be called synchronously inside a tap handler (iOS permission prompt).
 function startCompass() {
   if (state.compass.stop) return;
   requestHeadingPermission().then((perm) => {
+    if (state.mode !== 'gps') return;
     if (perm !== 'granted') {
-      if (!state.compass.denied) notice('방향 권한이 꺼져 있어요', HEADING_HELP);
       state.compass.denied = true;
       return scheduleRefresh();
     }
@@ -416,24 +458,10 @@ function stopCompass() {
   Object.assign(state.compass, { stop: null, reading: null, startedAt: 0 });
 }
 
-const HEADING_HELP = '방향 없이도 위치만으로 열려요.\n방향을 쓰려면 페이지를 새로고침하고 "현장에서 시작"에서 허용하세요. 다시 묻지 않으면 Safari를 완전히 닫았다가 다시 열어 주세요.';
-
-// A second notice while one is open is appended, so neither set of instructions is lost.
-function notice(title, text) {
-  if ($('#notice').open) {
-    $('#notice-text').textContent += `\n\n[${title}]\n${text}`;
-    return;
-  }
-  $('#notice-title').textContent = title;
-  $('#notice-text').textContent = text;
-  $('#notice').showModal();
-}
-
 function setMode(mode) {
   state.mode = mode;
   document.body.classList.toggle('mode-gps', mode === 'gps');
-  $('#mode-chip').textContent = mode === 'gps' ? '실제 GPS' : '시뮬레이션';
-  document.querySelector(`input[name="mode"][value="${mode}"]`).checked = true;
+  for (const option of document.querySelectorAll('input[name="mode"]')) option.checked = option.value === mode;
   if (mode === 'gps') {
     startCompass();
     startGps();
@@ -442,9 +470,46 @@ function setMode(mode) {
     stopCompass();
   }
   rearm();
-  quietRender = true; // another test's openings appearing is not an opening
   refresh();
-  quietRender = false;
+}
+
+const locationCopy = {
+  ko: {
+    intro: ['발길 가는 대로 둘러보세요', '가까이 있는 건물의 이야기를 보여드리기 위해 현재 위치가 필요해요.', '현재 위치 사용하기'],
+    pending: ['현재 위치를 확인하고 있어요', '잠시만 기다려 주세요.'],
+    failed: ['현재 위치를 찾지 못했어요', '하늘이 트인 곳에서 다시 시도해 보세요.', '위치 다시 확인하기'],
+    denied: ['위치 사용이 꺼져 있어요', '브라우저의 사이트 설정에서 위치를 허용한 뒤 다시 시도해 주세요.', '위치 다시 확인하기'],
+  },
+  en: {
+    intro: ['Explore at your own pace', 'Use your current location to see stories about nearby buildings.', 'Use my location'],
+    pending: ['Finding your location', 'This may take a moment.'],
+    failed: ['We couldn’t find your location', 'Try again somewhere with a clearer view of the sky.', 'Try again'],
+    denied: ['Location access is off', 'Allow location access in your browser’s site settings, then try again.', 'Try again'],
+  },
+};
+
+function showLocationEntry(stage) {
+  locationEntry = stage;
+  $('#location-entry').hidden = !stage;
+  if (!stage) return;
+  const [title, message, action] = locationCopy[language][stage];
+  $('#location-entry-title').textContent = title;
+  $('#location-entry-message').textContent = message;
+  $('#location-entry-intro').hidden = stage !== 'intro';
+  $('#location-entry-action').hidden = !action;
+  if (action) $('#location-entry-action').textContent = action;
+  renderMapSheet(observe());
+}
+
+function requestLocation() {
+  if (locationEntry === 'pending') return;
+  if (storySheet.stage() === 'compact') storySheet.close();
+  if (activeGuide) closeGuide();
+  selectedBuilding = null;
+  view.select(null);
+  stopGps();
+  showLocationEntry('pending');
+  setMode('gps');
 }
 
 // ---- opening an area -------------------------------------------------------
@@ -459,9 +524,9 @@ function hashText(text) {
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 
-// Records the moment an area opens (raw position and heading, both judgments, every parameter —
+// Records the moment a building opens (raw position and heading, both judgments, every parameter —
 // enough to re-judge offline later), redraws, and shows its card.
-function openArea(key, obs, p, aimed) {
+function openBuilding(key, obs, p, aimed) {
   const j = judgeBoth(obs);
   const record = {
     id: makeId(),
@@ -477,30 +542,18 @@ function openArea(key, obs, p, aimed) {
     zoneParams: structuredClone(ZONE_DEFAULTS),
     areaParams: structuredClone(AREA_DEFAULTS),
     judgments: { position: summarize(j.position), heading: summarize(j.heading) },
-    used: 'position', // which judgment picked the area
+    used: 'position', // which judgment picked the building
     aimed, // the heading agreed at that moment, so the dwell ran faster
-    buildingId: j.position.best,
+    buildingId: key,
     placeId: key,
-    placeP: p, // the area's summed position-only chance in the live judgment that opened it
+    placeP: p, // the building's position-only chance in the live judgment that opened it
     blind: false,
   };
   state.visits.push(record);
+  view.setVisited(openedKeys());
   persist(record);
-  refresh();
   navigator.vibrate?.(80);
-  // Never cover what the visitor is reading or doing: the card follows as soon as that closes.
-  if ($('#records').open) renderRecords(); // the list shows it at once (tapping it opens the card)
-  if (document.querySelector('dialog[open]')) {
-    pendingCards.push({ key, first: record.buildingId });
-    return toast(`🔓 ${areaOf(key).name} 열렸어요 — 이 화면을 닫으면 설명이 떠요`, true);
-  }
-  showCard(key, { fresh: true, first: record.buildingId });
-}
-
-// Areas that opened while a dialog was up ({ key, first }), oldest first. Each still gets its first, automatic card.
-const pendingCards = [];
-function showPendingCard() {
-  if (pendingCards.length && !document.querySelector('dialog[open]')) showCard(pendingCards[0].key, { fresh: true, first: pendingCards[0].first });
+  showGuide(key);
 }
 
 // ---- persistence ---------------------------------------------------------------
@@ -540,7 +593,7 @@ async function flush() {
   }
   if (unsavedCount() && !warnedStorage) {
     warnedStorage = true;
-    notice('기록 저장에 실패했어요', '다시 시도하는 중이에요. 상태줄의 "미저장 N건"이 0이 될 때까지 기록이 이 화면에만 있어요.\n방문 기록 화면에서 "기록 내보내기"로 꼭 보관하세요.');
+    toast(language === 'en' ? 'Your visit has not been saved yet.' : '방문 기록을 아직 저장하지 못했어요.');
   }
   scheduleRefresh();
   if ($('#records').open) renderStats(); // its unsaved warning must not outlive the save
@@ -562,9 +615,7 @@ function loadStoredVisits() {
       const fresh = new Set(state.visits.map((v) => v.id));
       state.visits = [...loaded.filter((v) => !fresh.has(v.id)), ...state.visits];
       visitsLoaded = true;
-      quietRender = true; // stored openings appearing at once is not an achievement
       refresh();
-      quietRender = false;
     })
     .catch(() => toast('저장된 기록을 불러오지 못했어요 — 다시 시도할게요. 이 브라우저에서는 저장이 안 될 수 있어요'));
 }
@@ -618,66 +669,135 @@ function moveLayoutHere() {
   placeOnMe();
 }
 
-function poorAccuracy(obs) {
-  return [`위치가 부정확해요 (오차 ±${Math.round(obs.fix.accuracy)}m)`, '하늘이 트인 곳에서 잠시 기다려 주세요. iPhone은 "정확한 위치", Android는 "정확한 위치 사용"이 켜져 있어야 해요'];
-}
-
-const noFixMessage = () => (state.mode === 'sim' ? '먼저 지도를 탭해서 위치를 정하세요' : state.gps.error ?? '아직 위치를 못 잡았어요');
-
-// ---- the place card -------------------------------------------------------------
-
 const paragraph = (text) => Object.assign(document.createElement('p'), { textContent: text });
+const buildingName = (id) => language === 'en' ? state.englishGuide[id].name : state.buildings.find((b) => b.id === id).name;
+const externalLink = (href, textContent) => Object.assign(document.createElement('a'), { href, textContent, target: '_blank', rel: 'noopener' });
 
-// One photo per building of the area, named, swiped sideways; `first` (the building the visitor
-// stands at) leads. Each carries its own credit — CC attribution: author (linked to the source page)
-// and license (linked to its text).
-function photoSlide(id, index, count) {
-  const photo = state.photos[id];
-  const name = state.buildings.find((b) => b.id === id).name;
-  const link = (href, textContent) => Object.assign(document.createElement('a'), { href, textContent, target: '_blank', rel: 'noopener' });
-  const shot = Object.assign(document.createElement('div'), { className: 'card-shot' });
-  shot.append(
-    Object.assign(document.createElement('img'), { src: photo.file, alt: `${name} 사진`, loading: index ? 'lazy' : 'eager' }),
-    Object.assign(document.createElement('span'), { className: 'card-shot-name', textContent: count > 1 ? `${name} · ${index + 1}/${count}` : name }),
-  );
-  const credit = Object.assign(document.createElement('figcaption'), { className: 'credit' });
-  credit.append('사진: ', link(photo.page, photo.author), ' · ', photo.licenseUrl ? link(photo.licenseUrl, photo.license) : photo.license, ' · 위키미디어 공용');
-  const slide = Object.assign(document.createElement('figure'), { className: 'card-slide' });
-  slide.append(shot, credit);
-  return slide;
+function renderGuide(id) {
+  const entry = language === 'en' ? state.englishGuide[id] : state.buildingGuide[id];
+  const photoContainer = $('#card-photo');
+  const figure = document.createElement('figure');
+  const credit = $('#card-photo-credit');
+  credit.replaceChildren();
+  credit.hidden = true;
+  photoContainer.replaceChildren(figure);
+  const retryPhoto = () => {
+    credit.hidden = true;
+    const retry = Object.assign(document.createElement('button'), {
+      className: 'secondary', type: 'button', textContent: copy().retryPhoto,
+    });
+    retry.addEventListener('click', () => requestPhoto(true));
+    figure.replaceChildren(paragraph(copy().noPhoto), retry);
+  };
+  const showPhoto = (catalog, retry = false) => {
+    if (photoContainer.firstElementChild !== figure) return;
+    const photo = catalog?.[id];
+    if (!photo) return retryPhoto();
+    const image = Object.assign(document.createElement('img'), { alt: buildingName(id) });
+    image.addEventListener('error', () => {
+      if (photoContainer.firstElementChild !== figure) return;
+      retryPhoto();
+    }, { once: true });
+    credit.replaceChildren(`${copy().photo}: `, externalLink(photo.page, photo.author), ' · ', photo.licenseUrl ? externalLink(photo.licenseUrl, photo.license) : photo.license);
+    credit.hidden = false;
+    const url = new URL(`../${photo.file}`, import.meta.url);
+    if (retry) url.searchParams.set('retry', Date.now());
+    image.src = url.href;
+    figure.replaceChildren(image);
+  };
+  function requestPhoto(retry = false) {
+    if (state.photos?.[id]) return showPhoto(state.photos, retry);
+    figure.replaceChildren(paragraph(copy().loadingPhoto));
+    loadPhotoCatalog().then((catalog) => showPhoto(catalog, retry));
+  }
+  requestPhoto();
+  $('#card-name').textContent = buildingName(id);
+  $('#card-summary').textContent = entry.summary;
+  $('#card-body').replaceChildren(...entry.paragraphs.map(paragraph));
 }
 
-// Photos, summary, then the full text and footnotes folded away — as on the web guide.
-function showCard(key, { fresh = false, first = null } = {}) {
-  const { place, buildingIds } = areaOf(key);
-  const waiting = pendingCards.findIndex((c) => c.key === key);
-  if (waiting >= 0) {
-    first ??= pendingCards[waiting].first;
-    pendingCards.splice(waiting, 1); // shown now (possibly opened by hand first, e.g. from the records)
+function showGuide(id, { expanded = false, addHistory = true, compactGuide = false } = {}) {
+  if (storySheet.stage() === 'compact') storySheet.close();
+  if (activeGuide !== id) renderGuide(id);
+  activeGuide = id;
+  selectedBuilding = id;
+  view.select(id);
+  rearm();
+  if (expanded) {
+    guideSheet.expand({ hideGrip: !compactGuide });
+    if (addHistory) history.pushState({ guide: id, compactGuide }, '');
+  } else {
+    guideSheet.compact();
+    $('#card-name').focus({ preventScroll: true });
   }
-  fresh ||= waiting >= 0;
-  const ids = (buildingIds.includes(first) ? [first, ...buildingIds.filter((id) => id !== first)] : buildingIds).filter((id) => state.photos[id]);
-  $('#card-photos').replaceChildren(...ids.map((id, i) => photoSlide(id, i, ids.length)));
-  $('#card-photos').hidden = !ids.length;
-  $('#card-photos').scrollLeft = 0;
-  $('#card-fresh').hidden = !fresh;
-  $('#card-name').textContent = place.name;
-  $('#card-summary').textContent = place.summary;
-  $('#card-body').replaceChildren(...place.paragraphs.map(paragraph));
-  $('#card-footnotes').replaceChildren(
-    ...(place.footnotes ?? []).map((note) => {
-      const d = Object.assign(document.createElement('details'), { className: 'footnote' });
-      d.append(Object.assign(document.createElement('summary'), { textContent: note.title }), paragraph(note.body));
-      return d;
-    }),
-  );
-  $('#card-more').open = false;
-  $('#card-more-label').textContent = '더 자세히 읽기';
-  if (!$('#card').open) {
-    $('#card').showModal();
-    $('#card').focus({ preventScroll: true }); // off the first link (the photo credit), onto the card itself
+  renderMapSheet(observe());
+}
+
+function leaveGuide() {
+  if (guideSheet.stage() === 'expanded' && history.state?.guide) history.back();
+  else closeGuide();
+}
+
+function closeGuide() {
+  activeGuide = null;
+  selectedBuilding = null;
+  view.select(null);
+  rearm();
+  guideSheet.close();
+  refresh();
+}
+
+function showStory({ addHistory = true } = {}) {
+  if (!copy().storyEntry || storySheet.stage() === 'expanded') return;
+  rearm();
+  storySheet.expand();
+  if (addHistory) history.pushState({ story: true }, '');
+}
+
+function leaveStory({ compact = false, keyboard = false } = {}) {
+  if (storySheet.stage() === 'closing') return;
+  if (history.state?.story) {
+    returnToCompactStory = compact;
+    returnStoryFocus = keyboard;
+    history.back();
+  } else {
+    closeStory(keyboard);
   }
-  $('#card').scrollTop = 0;
+}
+
+function closeStory(keyboard = false) {
+  storySheet.close({ animate: true }).then(() => {
+    if (keyboard && storySheet.stage() === 'closed' && !activeGuide) {
+      $('.story-map-btn').focus({ preventScroll: true });
+    }
+    rearm();
+    refresh();
+  });
+}
+
+function updateLanguage() {
+  const strings = copy();
+  document.documentElement.lang = language;
+  document.title = strings.brand;
+  for (const el of document.querySelectorAll('[data-copy]')) el.textContent = strings[el.dataset.copy];
+  $('#map').setAttribute('aria-label', strings.map);
+  $('#language-current').textContent = strings.language;
+  $('#open-settings').setAttribute('aria-label', strings.settings);
+  $('.story-map-btn').hidden = !strings.storyEntry;
+  $('#preview-close').setAttribute('aria-label', language === 'en' ? 'Close building selection' : '건물 선택 닫기');
+  if (!strings.storyEntry && storySheet.stage() === 'compact') storySheet.close();
+  if (locationEntry) showLocationEntry(locationEntry);
+  for (const button of document.querySelectorAll('[data-language]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.language === language));
+  }
+  if (state.area) {
+    view.setLanguage(buildingName, strings);
+    if (activeGuide) {
+      renderGuide(activeGuide);
+      guideSheet.updateLabels();
+    }
+    renderMapSheet(observe());
+  }
 }
 
 // ---- toast and records ------------------------------------------------------
@@ -686,7 +806,7 @@ let toastTimer;
 function toast(text, ok = false) {
   const el = $('#toast');
   // An open modal dialog sits in the top layer above any z-index: show the toast inside it.
-  const host = document.querySelector('dialog[open]') ?? document.body;
+  const host = document.querySelector('dialog[open]:not([data-stage="compact"])') ?? document.body;
   if (el.parentElement !== host) host.append(el);
   el.textContent = text;
   el.className = ok ? 'toast ok' : 'toast';
@@ -703,7 +823,7 @@ function renderStats() {
   const current = currentTest();
   const line = (text, strong = false) => Object.assign(document.createElement(strong ? 'strong' : 'p'), { textContent: text });
   const here = { mode: state.mode, realPlacement: isReal(state.placement), blind: false };
-  const lines = [line(`이번 체험(${testLabel(here)}) — 열린 곳 ${openedKeys().size} / ${state.areas.length}`, true)];
+  const lines = [line(`이번 체험(${testLabel(here)}) — 열린 곳 ${openedKeys().size} / ${state.buildings.length}`, true)];
   // Earlier runs (e.g. the park before the palace, or photo shots from before) stay readable here.
   const others = Object.entries(byTest).filter(([key]) => key !== current);
   if (others.length) lines.push(line('다른 체험', true));
@@ -717,62 +837,94 @@ function renderStats() {
 
 function renderRecords() {
   renderStats();
-  const firstOpen = new Map(); // place → its first opening in this test
-  for (const v of currentOpenings()) if (!firstOpen.has(v.placeId)) firstOpen.set(v.placeId, v);
-  $('#record-list').replaceChildren(
-    ...state.areas.map((a) => {
-      const opening = firstOpen.get(a.key);
-      const at = opening?.at;
-      const lead = a.buildingIds.includes(opening?.buildingId) ? opening.buildingId : a.buildingIds[0];
-      const li = Object.assign(document.createElement('li'), { className: at ? 'done' : 'locked' });
-      const mark = Object.assign(document.createElement('span'), { className: 'mark', textContent: at ? '✓' : '?' });
-      const time = at && new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const name = Object.assign(document.createElement('button'), { type: 'button', textContent: at ? `${a.name} · ${time}` : '아직 안 가 본 곳', disabled: !at });
-      name.addEventListener('click', () => {
-        $('#records').close();
-        showCard(a.key, { first: lead });
-      });
-      const thumb = at && state.photos[lead] ? Object.assign(document.createElement('img'), { src: state.photos[lead].file, alt: '' }) : document.createElement('span');
-      li.append(mark, name, thumb);
-      return li;
-    }),
-  );
+  const firstOpen = new Map();
+  for (const v of currentOpenings()) {
+    const id = visitedBuilding(v);
+    if (id && !firstOpen.has(id)) firstOpen.set(id, v);
+  }
+  $('#record-list').replaceChildren(...[...firstOpen].map(([id, entry]) => {
+    const li = document.createElement('li');
+    const time = new Date(entry.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: `${buildingName(id)} · ${time}` });
+    button.addEventListener('click', () => {
+      $('#records').close();
+      showGuide(id, { expanded: true });
+    });
+    li.append(button);
+    return li;
+  }));
 }
 
-// ---- wiring -----------------------------------------------------------------
-
-// Legend swatches take the map's own styles, so the help never drifts from what the map draws.
-const rgba = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))}, ${a})`;
-function paintLegend() {
-  for (const el of document.querySelectorAll('[data-swatch]')) {
-    const s = Object.assign({}, ...el.dataset.swatch.split('+').map((k) => STYLE[k]));
-    el.style.border = `${Math.min(s.weight ?? 3, 4)}px ${s.dashArray ? 'dashed' : 'solid'} ${s.color}`;
-    el.style.background = s.fill === false ? 'transparent' : rgba(s.fillColor ?? s.color, s.fillOpacity ?? 0.2); // Leaflet's defaults
-  }
+function enterMap() {
+  $('#map').inert = false;
+  $('body > .bar').inert = false;
+  showLocationEntry('intro');
+  view.fit({ bottom: $('#location-entry').offsetHeight });
+  setMode(preview ? 'sim' : 'map');
+  $('#start-note').hidden = true;
 }
 
 function bindControls() {
-  paintLegend();
-  $('#start-gps').addEventListener('click', () => {
-    $('#start').hidden = true;
-    setMode('gps');
+  const picker = $('#language');
+  $('body > .bar .language-slot').append(picker);
+  picker.hidden = false;
+  $('#open-settings').hidden = !preview;
+  for (const button of picker.querySelectorAll('[data-language]')) {
+    button.addEventListener('click', () => {
+      language = button.dataset.language;
+      saveSetting('language', language);
+      updateLanguage();
+      picker.open = false;
+      picker.querySelector('summary').focus();
+    });
+  }
+  document.addEventListener('click', (event) => {
+    if (!picker.contains(event.target)) picker.open = false;
   });
-  $('#start-sim').addEventListener('click', () => {
-    $('#start').hidden = true;
-    setMode('sim');
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && picker.open) {
+      picker.open = false;
+      picker.querySelector('summary').focus();
+    }
   });
-  for (const id of ['#start-help', '#open-help']) $(id).addEventListener('click', () => $('#help').showModal());
+  $('#location-entry-action').addEventListener('click', requestLocation);
+  $('#location-entry-map-only').addEventListener('click', () => {
+    showLocationEntry(null);
+    setMode(preview ? 'sim' : 'map');
+  });
+  $('.story-map-btn').addEventListener('click', () => storySheet.compact());
   $('#preview-action').addEventListener('click', () => previewAction?.());
-  $('#card-more').addEventListener('toggle', () => ($('#card-more-label').textContent = $('#card-more').open ? '접기' : '더 자세히 읽기'));
-  for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', showPendingCard);
-  // A tap on the dimmed area around the card closes it. Taps on the backdrop arrive at the dialog itself;
-  // the bounds check keeps a tap on the dialog's own edge (padding, scrollbar) from counting.
-  $('#card').addEventListener('click', (e) => {
-    if (e.target !== e.currentTarget) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close();
+  $('#preview-close').addEventListener('click', closeBuildingPreview);
+  $('#map-sheet').addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || $('#preview-close').hidden) return;
+    event.preventDefault();
+    closeBuildingPreview(event);
+  });
+  new ResizeObserver(() => {
+    document.body.style.setProperty('--sheet-height', `${$('#map-sheet').offsetHeight}px`);
+  }).observe($('#map-sheet'));
+  new ResizeObserver(() => {
+    document.body.style.setProperty('--entry-height', `${$('#location-entry').offsetHeight}px`);
+  }).observe($('#location-entry'));
+  window.addEventListener('popstate', (event) => {
+    if (storySheet.stage() === 'expanded' && !event.state?.story) {
+      if (returnToCompactStory) storySheet.compact();
+      else closeStory(returnStoryFocus);
+      returnToCompactStory = false;
+      returnStoryFocus = false;
+    }
+    if (returnToCompactGuide && activeGuide && !event.state?.guide) {
+      returnToCompactGuide = false;
+      guideSheet.compact();
+    } else if (event.state?.guide && !$('#map').inert && openedKeys().has(event.state.guide)) {
+      showGuide(event.state.guide, { expanded: true, addHistory: false, compactGuide: event.state.compactGuide });
+    } else if (activeGuide) {
+      closeGuide();
+    }
+    if (event.state?.story && !$('#map').inert) showStory({ addHistory: false });
   });
   document.addEventListener('visibilitychange', () => {
+    if (document.hidden) rearm();
     if (document.hidden && state.gps.fix) {
       // The visitor may walk while the screen is off; never judge with the pre-lock position.
       state.gps.staleBefore = state.gps.lastAt;
@@ -783,10 +935,12 @@ function bindControls() {
     if (!document.hidden && !visitsLoaded) loadStoredVisits();
   });
   $('#open-settings').addEventListener('click', () => {
+    if (activeGuide) closeGuide();
     stopPlacing();
     $('#settings').showModal();
   });
   $('#progress').addEventListener('click', () => {
+    $('#settings').close();
     renderRecords();
     $('#records').showModal();
   });
@@ -831,40 +985,53 @@ async function fetchJson(url) {
   return res.json();
 }
 
+let photoCatalogRequest;
+function loadPhotoCatalog() {
+  // Keep the last successful list. A network error must not suppress photos for the visit.
+  photoCatalogRequest ??= fetchJson('data/building-photos.json')
+    .then((catalog) => (state.photos = catalog))
+    .catch(() => null)
+    .finally(() => { photoCatalogRequest = null; });
+  return photoCatalogRequest;
+}
+
 async function start() {
   bindControls();
-  let area, guide;
+  updateLanguage();
+  if (history.state?.guide || history.state?.story) history.replaceState(null, '');
+  let area, mapDetails, buildingGuide, englishGuide;
   try {
-    [area, guide] = await Promise.all([fetchJson('data/deoksugung.json'), fetchJson('data/deoksugung-guide.json')]);
+    [area, mapDetails, buildingGuide, englishGuide] = await Promise.all([
+      fetchJson('data/deoksugung.json'),
+      fetchJson('data/deoksugung-map.json'),
+      fetchJson('data/building-guide.json'),
+      fetchJson('data/building-guide-en.json'),
+      loadPhotoCatalog(),
+    ]);
   } catch {
-    $('#start-note').textContent = '건물 데이터를 불러오지 못했어요. 새로고침해 주세요.';
+    $('#start-note').textContent = copy().loadError;
     $('#start-note').dataset.error = 'true'; // the slow-start watchdog keeps this specific message
     return;
   }
-  state.photos = await fetchJson('data/building-photos.json').catch(() => ({})); // cards work without photos
   state.area = area;
+  state.mapDetails = mapDetails;
   state.areaHash = hashText(JSON.stringify(area.buildings));
   state.buildings = withZones(area.buildings);
-  state.guide = guide;
-  state.areas = buildAreas(guide.places, guide.buildingPlace, area.buildings);
-  for (const el of [$('#title'), $('#start-title')]) el.textContent = `${area.name} 방문 체크`;
-  document.title = `${area.name} 방문 체크`;
+  state.buildingGuide = buildingGuide;
+  state.englishGuide = englishGuide;
   loadStoredVisits();
   const saved = loadSetting(placementKey(), null);
   setPlacement(validPlacement(saved) ? saved : realPlacement());
-  view.fit();
-  for (const b of [$('#start-gps'), $('#start-sim')]) b.disabled = false;
-  const note = $('#start-note');
-  if (note.dataset.default) note.textContent = note.dataset.default; // the slow-start watchdog fired, but we made it
+  enterMap();
 }
 
 // Any start-up failure (e.g. a cached old page mixed with new code right after a deploy)
-// leaves a visible way out instead of a dead start screen.
+// leaves a visible recovery message.
 start().catch((e) => {
   console.error(e);
   // Most often a mix of new and stale cached files right after a deploy: refetch and reload once
   // (index.html's gpsTestSelfHeal). If that already happened, show the error instead.
   if (window.gpsTestSelfHeal?.()) return;
-  $('#start-note').textContent = '앱을 시작하지 못했어요. 새로고침해 주세요. 계속되면 잠시 뒤 다시 열어 주세요.';
+  $('#start-note').textContent = copy().loadError;
   $('#start-note').dataset.error = 'true'; // the slow-start watchdog keeps this specific message
 });

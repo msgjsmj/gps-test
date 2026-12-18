@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0062F5">
-  <title>궁궐 방문 체크</title>
+  <title>덕수궁 쉬운 안내</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="src/style.css">
@@ -13,23 +13,26 @@
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
-  <header class="bar">
-    <h1 id="title">방문 체크</h1>
-    <button id="progress" class="chip" type="button" aria-label="방문 기록 보기">0 / 0</button>
-    <button id="open-help" class="icon-btn" type="button" aria-label="사용법">?</button>
-    <button id="open-settings" class="icon-btn" type="button" aria-label="설정"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="9" cy="18" r="2" fill="white"/></svg></button>
+  <header class="bar" inert>
+    <span class="brand" data-copy="brand">덕수궁 쉬운 안내</span>
+    <div class="language-slot"></div>
+    <button id="open-settings" class="icon-btn preview-only" type="button" aria-label="Preview settings" hidden><span aria-hidden="true"></span></button>
   </header>
-
-  <main id="map" aria-label="지도"></main>
-
-  <section class="sheet" aria-live="polite">
-    <div class="preview">
-      <p class="status"><span id="mode-chip" class="mode-chip">시뮬레이션</span> <span id="sensor-status" class="sub"></span></p>
-      <p id="preview-main">지도를 탭해서 내 위치를 정하세요</p>
-      <p id="preview-sub" class="sub"></p>
-    </div>
+  <main id="map" aria-label="덕수궁 지도" inert></main>
+  <p id="start-note" role="status">지도를 불러오는 중이에요.</p>
+  <button class="story-map-btn" type="button" data-copy="storyEntry" hidden>덕수궁 이야기</button>
+  <section id="location-entry" class="sheet building-preview" aria-labelledby="location-entry-title" hidden>
+    <h2 id="location-entry-title" aria-live="polite"></h2>
+    <p id="location-entry-intro" data-copy="locationIntro">건물에 가까워지면 이야기가 화면에 나타나요. 한 번 열린 이야기는 지도에서 다시 눌러 읽을 수 있어요.</p>
+    <p id="location-entry-message"></p>
+    <button id="location-entry-action" class="primary" type="button">현재 위치 사용하기</button>
+    <button id="location-entry-map-only" class="secondary" type="button" data-copy="mapOnly">지도만 보기</button>
+  </section>
+  <section id="map-sheet" class="sheet" aria-live="polite" hidden>
+    <h2 id="preview-main"></h2>
+    <button id="preview-close" class="building-panel-close" type="button" aria-label="건물 선택 닫기" hidden>×</button>
+    <p id="preview-sub"></p>
     <button id="preview-action" class="secondary" type="button" hidden></button>
-    
   </section>
 
   <div id="toast" class="toast" role="status" hidden></div>
@@ -44,29 +47,13 @@
     </div>
   </section>
 
-  <dialog id="notice">
-    <form method="dialog">
-      <h2 id="notice-title"></h2>
-      <p id="notice-text"></p>
-      <button class="primary" value="close">확인</button>
-    </form>
-  </dialog>
-
-  <section id="start" class="overlay start">
-    <div class="start-content">
-    <h2 id="start-title">방문 체크</h2>
-    <p id="start-note">걷다 보면,
-궁의 이야기가 열려요.</p>
-    <p class="intro">지도 속 물음표 가까이에 잠시 머물러 보세요.<br>그곳의 사진과 쉬운 설명을 만나게 돼요.</p>
-    <button id="start-gps" class="primary big" type="button" disabled>현장에서 시작</button>
-    <p class="sub">위치와 방향을 사용해요. 동네 공원에서도 체험할 수 있어요.</p>
-    <button id="start-sim" class="secondary big" type="button" disabled>지도로 먼저 둘러보기</button>
-    <p class="sub sim-note">지도를 눌러 원하는 곳으로 이동해요.</p>
-    <div class="start-divider"></div>
-    <button id="start-help" class="link-btn" type="button">사용법 보기</button>
+  <details id="language" class="language" hidden>
+    <summary><span id="language-current">🇰🇷 한국어</span></summary>
+    <div id="language-options">
+      <button type="button" data-language="ko" lang="ko" aria-pressed="true">🇰🇷 한국어</button>
+      <button type="button" data-language="en" lang="en" aria-pressed="false">🇬🇧 English</button>
     </div>
-  </section>
-
+  </details>
 
   <dialog id="settings">
     <form method="dialog">
@@ -91,6 +78,7 @@
         <legend>데이터</legend>
         <button id="reset" type="button" class="danger">열린 곳·기록 초기화</button>
       </fieldset>
+      <button id="progress" type="button" class="secondary">방문 기록 보기</button>
       <button class="primary" value="close">닫기</button>
     </form>
   </dialog>
@@ -106,86 +94,35 @@
     </form>
   </dialog>
 
-  <dialog id="card" class="card" tabindex="-1">
-    <form method="dialog">
-      <p id="card-fresh" class="card-fresh" hidden>새로 만난 곳</p>
-      <h2 id="card-name"></h2>
+  <dialog id="card" class="card" data-stage="closed" aria-labelledby="card-name">
+    <button id="card-close" class="building-panel-close" type="button" data-sheet-close aria-label="닫고 지도 보기">×</button>
+    <article id="card-guide" data-sheet-content>
+      <h1 id="card-name" tabindex="-1" data-sheet-title></h1>
+      <div id="card-photo"></div>
       <p id="card-summary" class="card-summary"></p>
-      <div id="card-photos" class="card-photos" hidden></div>
-      <details id="card-more" class="card-more">
-        <summary><span id="card-more-label">더 자세히 읽기</span></summary>
-        <div id="card-body" class="card-body"></div>
-        <div id="card-footnotes"></div>
-      </details>
-      <div class="card-actions"><button class="quiet" value="close">지도로 돌아가기</button></div>
-    </form>
+      <div id="card-body" class="card-body"></div>
+      <footer id="card-photo-credit" class="card-credits" hidden></footer>
+    </article>
+    <button id="card-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span>자세히 보기</span></button>
   </dialog>
-
-  <dialog id="help" class="help">
-    <form method="dialog">
-      <h2>사용법</h2>
-      <p>덕수궁을 걸으며 <strong>물음표(?) 구역</strong>에 들어가 잠시 머물면, 그곳의 사진과 설명이 자동으로 열려요. 사진을 찍을 필요는 없어요.</p>
-
-      <h3>어떻게 쓸까요?</h3>
-      <details>
-        <summary><strong>집에서 둘러보기</strong> — 시뮬레이션</summary>
-        <ol>
-          <li>시작 화면에서 "지도로 먼저 둘러보기"</li>
-          <li>회색 <strong>?</strong>를 탭하면 그 구역의 보는 자리로 옮겨 가요. 그대로 3초 두면 열리고 설명 카드가 떠요.</li>
-          <li>지도의 다른 곳을 탭하면 그곳이 내 위치예요. 시뮬레이션은 방향 없이 위치만으로 판단해요.</li>
-        </ol>
-      </details>
-      <details>
-        <summary><strong>동네 공원에서 체험</strong></summary>
-        <p class="sub">덕수궁 건물 배치(약 310 × 290 m)를 내 주변으로 옮겨, 실제로 걸으며 열어 봐요.</p>
-        <ol>
-          <li>넓은 공원에서 "현장에서 시작" → 위치·방향 권한 허용</li>
-          <li>배치에서 멀리 있으면 아래에 "내 주변으로 건물 배치 옮기기" 버튼이 떠요. 누른 뒤 회전으로 공원 모양에 맞추고 "완료". (⚙︎ 설정 → 배치 옮기기·회전으로도 할 수 있어요)</li>
-          <li>지도의 ? 구역으로 걸어가 잠시 멈추면 열려요. 건물 쪽을 바라보면 더 빨리 열려요.</li>
-        </ol>
-      </details>
-      <details>
-        <summary><strong>실제 덕수궁에서</strong></summary>
-        <ol>
-          <li>배치를 옮겼다면 되돌려요. 덕수궁 근처에서는 아래에 "덕수궁 실제 위치로 되돌리기" 버튼이 떠요. (⚙︎ 설정에도 있어요)</li>
-          <li>걸으며 ? 구역에 들어가 잠시 머물면 열려요. 건물 쪽을 바라보면 더 빨리 열려요.</li>
-        </ol>
-        <p class="sub">열린 곳은 체험마다(시뮬레이션 / 동네 / 실제 궁) 따로 세요. 이전 기록은 지워지지 않고 내보내기에 모두 들어가요.</p>
-      </details>
-
-      <h3>열리는 조건</h3>
-      <ul>
-        <li>어느 구역인지는 <strong>GPS 위치</strong>로 정해요. 구역 안에 <strong>3초</strong> 머물면 열리고, 그 건물 쪽을 바라보면 <strong>2배 빨리(1.5초)</strong> 열려요.</li>
-        <li>열리면 설명 카드가 바로 떠요. 다른 화면(설정·기록 등)을 보던 중이면 그 화면을 닫을 때 떠요.</li>
-        <li>나침반이 없거나 시뮬레이션이면 방향 없이 늘 3초예요.</li>
-        <li>위의 진행률(n / 전체)을 누르면 열린 곳 목록이 나오고, 눌러서 설명을 다시 볼 수 있어요. 현장에서는 지도의 열린 구역을 눌러도 돼요.</li>
-        <li>폰을 가로로 들어도 돼요. iPhone은 가로로 들면 방향을 90° 보정해요(상태줄에 "가로 +90°").</li>
-      </ul>
-
-      <h3>지도 보는 법</h3>
-      <ul class="legend">
-        <li><span class="swatch" data-swatch="locked"></span>아직 안 가 본 곳 — 이름 대신 ?</li>
-        <li><span class="swatch" data-swatch="area"></span>열린 곳 — 건물 이름이 보여요</li>
-        <li><span class="swatch" data-swatch="visited"></span>열린 곳의 건물</li>
-        <li><span class="swatch" data-swatch="locked+current"></span>지금 들어와 있는 곳 (노란 테두리)</li>
-        <li><span class="swatch round" data-swatch="dot"></span>내 위치 (옅은 원 = GPS 오차, 부채꼴 = 폰이 향한 방향)</li>
-        <li><span class="swatch" data-swatch="boundary"></span>궁 경계</li>
-      </ul>
-
-      <h3>막힐 때</h3>
-      <ul>
-        <li><strong>안 열려요</strong>: 구역 안쪽(건물 앞)으로 조금 더 들어가 잠시 멈추세요. GPS 오차가 크면(±30m 이상) 구역을 못 정할 수 있어요.</li>
-        <li><strong>"…km 떨어져 있어요"</strong>: 배치에서 500 m 넘게 떨어지면 아무것도 열리지 않아요. 아래 버튼으로 배치를 옮기거나 되돌리세요.</li>
-        <li><strong>"위치 신호가 끊겼어요"</strong>: 잠시 기다리거나 ◎를 누르세요. 30초 넘게 새 위치가 없을 때 ◎를 누르거나 화면을 다시 켜면 위치를 다시 요청해요.</li>
-        <li><strong>"위치가 부정확해요"</strong>: 하늘이 트인 곳에서 잠시 기다리세요. iPhone은 "정확한 위치", Android는 "정확한 위치 사용"을 켜야 해요.</li>
-        <li><strong>권한을 거부했다면</strong>: 브라우저 설정에서 위치를 허용하고 새로고침하세요.</li>
-        <li><strong>기록은 이 폰에만</strong> 저장돼요(열린 시각·위치·방향). 방문 기록 화면에서 내보낼 수 있어요.</li>
-      </ul>
-      <button class="primary" value="close">닫기</button>
-    </form>
+  <dialog id="palace-story" data-stage="closed" aria-labelledby="palace-story-title" lang="ko">
+    <header class="story-header">
+      <h1 id="palace-story-title" tabindex="-1" data-sheet-title>덕수궁 이야기</h1>
+    </header>
+    <button id="story-back" class="building-panel-close" type="button" data-sheet-close aria-label="닫고 지도 보기">×</button>
+    <article class="story-content" data-sheet-content>
+      <p id="palace-summary" class="card-summary">덕수궁은 임진왜란으로 궁궐을 잃은 선조가 임시로 머문 곳이자, 약 300년 뒤 고종이 대한제국의 황궁으로 삼은 곳이에요.</p>
+      <div class="card-body">
+        <p>덕수궁 자리에는 원래 성종의 형인 월산대군과 그 후손이 살았어요. 1592년 임진왜란으로 한양의 궁궐들이 불타자, 이듬해 돌아온 선조는 이 일대의 집들을 임시 궁궐로 삼았어요.</p>
+        <p>그로부터 18년 뒤인 1611년, 광해군 때 이 궁은 경운궁이라는 이름을 얻었어요. 이후 광해군이 복구된 창덕궁으로 거처를 옮기면서, 경운궁은 필요할 때 쓰는 별궁으로 남았어요.</p>
+        <p>선조가 이곳에 머문 지 약 300년 뒤인 1897년, 고종은 대한제국을 세우고 경운궁을 황궁으로 삼았어요. 궁을 넓히고 서양식 건물도 지었어요. 지금 덕수궁에서 전통 궁궐 건물과 서양식 건물을 함께 볼 수 있는 이유예요.</p>
+        <p>대한제국을 세운 지 10년 뒤인 1907년, 고종은 일본의 압력으로 황제 자리에서 물러났어요. 그해 경운궁은 덕수궁으로 이름이 바뀌었어요. 고종은 그 뒤에도 이곳에 살다가 1919년 덕수궁 함녕전에서 세상을 떠났어요.</p>
+      </div>
+    </article>
+    <button id="story-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span>자세히 보기</span></button>
   </dialog>
   <script>
-    // Plain script: runs even when the app's modules never start, so the start screen is never a dead end.
+    // Plain script: shows a recovery message even when the app's modules fail to load.
     (function () {
       var HEALED_AT = 'gps-test:healedAt';
       // GitHub Pages lets a browser cache each file for 10 minutes, so right after a deploy a phone can
@@ -210,16 +147,15 @@
       };
       // A module of ours failing to load or link (e.g. a stale file missing a new export).
       window.addEventListener('error', function (e) {
-        if (document.getElementById('start-gps').disabled && e.filename && e.filename.indexOf(location.origin + '/') === 0) window.gpsTestSelfHeal();
+        if (!document.getElementById('start-note').hidden && e.filename && e.filename.indexOf(location.origin + '/') === 0) window.gpsTestSelfHeal();
       });
-      // Watch the start screen: heal as soon as start-up reports a failure (even stale code marks
+      // Watch map loading: heal as soon as start-up reports a failure (even stale code marks
       // #start-note with data-error), or when everything has loaded and it is still stuck at 8 s.
       var started = Date.now();
       var watch = setInterval(function () {
-        var button = document.getElementById('start-gps');
         var note = document.getElementById('start-note');
         var loaded = document.readyState === 'complete';
-        if (!button.disabled) return clearInterval(watch);
+        if (note.hidden) return clearInterval(watch);
         if (loaded && note.dataset.error) {
           clearInterval(watch);
           window.gpsTestSelfHeal();
@@ -229,8 +165,7 @@
         clearInterval(watch);
         if (loaded && window.gpsTestSelfHeal()) return; // everything loaded, yet stuck
         if (note.dataset.error) return;
-        note.dataset.default = note.textContent;
-        note.textContent = '시작이 늦어지고 있어요. 계속 안 되면 새로고침해 주세요.';
+        note.textContent = '지도가 늦게 열리고 있어요. 계속 안 되면 새로고침해 주세요.';
       }, 500);
     })();
   </script>

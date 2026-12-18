@@ -33,6 +33,11 @@ const AREA = {
     // Junghwamun (unnamed in OSM; identity confirmed by the user 2026-10-20). Shot like Junghwamun:
     // from the south only.
     { id: 'junghwajeon-haenggak', name: '중화전 행각', label: '행각', osm: 'way/381755271', facing: [180] },
+    {
+      id: 'mmca-deoksugung', name: '국립현대미술관 덕수궁 (석조전 서관)', osm: 'relation/10718798', facing: [90],
+      // The entrance is on the fountain side. Keep its approach separate from Seokjojeon's front.
+      visitZone: [[-107, -48], [-88, -48], [-88, -13], [-107, -13]],
+    },
   ],
 };
 
