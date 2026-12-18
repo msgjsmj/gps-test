@@ -13,6 +13,7 @@ export const languageCopy = {
     noFix: '위치를 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.',
     tryHere: '이 건물 앞에 가상으로 이동', loadError: '안내를 불러오지 못했어요. 새로고침해 주세요.',
     storyTitle: '덕수궁 이야기', closeSelection: '건물 선택 닫기', heritageCredit: '궁능유적본부',
+    supportNote: '안내가 도움이 되셨나요? 3,000원, 9,000원, 18,000원으로 응원할 수 있어요.', supportAction: '응원하기',
     readMore: '자세히 보기', collapseGuide: '건물 안내 줄이기', collapseStory: '덕수궁 이야기 줄이기',
   },
   en: {
@@ -27,6 +28,7 @@ export const languageCopy = {
     tryHere: 'Try walking up to this building', loadError: 'The guide could not load. Please refresh.',
     storyTitle: 'The Story of Deoksugung', closeSelection: 'Close building selection',
     heritageCredit: 'Royal Palaces and Tombs Center',
+    supportNote: 'Enjoyed the guide? You can support it with $3, $9 or $18.', supportAction: 'Support this guide',
     readMore: 'Read more', collapseGuide: 'Collapse building guide', collapseStory: 'Collapse the story',
   },
 };
