@@ -9,37 +9,14 @@ import { exportPayload, isRealPlacement, statsByTest, testContext } from './stat
 import { clearAll, loadSetting, loadVisits, requestPersistence, saveSetting, saveVisit } from './store.js';
 import { ZONE_DEFAULTS, withZones } from './zones.js';
 import { createStorySheet } from './story-sheet.js';
+import { languageCopy, locationCopy } from './copy.js';
 
 const $ = (sel) => document.querySelector(sel);
 const params = new URLSearchParams(location.search);
 const preview = params.get('preview') === '1';
 const fieldTest = !preview && params.get('field') === '1';
-const languageCopy = {
-  ko: {
-    brand: '덕수궁 쉬운 안내', map: '덕수궁 지도', locate: '내 위치',
-    locationIntro: '건물에 가까워지면 이야기가 화면에 나타나요. 한 번 열린 이야기는 지도에서 다시 눌러 읽을 수 있어요.',
-    mapOnly: '지도만 보기',
-    museum: '국립현대미술관 덕수궁', storyEntry: '덕수궁 이야기', settings: '체험 설정',
-    language: '🇰🇷 한국어', nearby: '가까이 가면 사진과 설명을 볼 수 있어요.',
-    photo: '사진', loadingPhoto: '사진을 불러오는 중이에요.', noPhoto: '사진을 불러오지 못했어요.', retryPhoto: '사진 다시 불러오기',
-    denied: '위치를 허용하면 내 위치와 가까운 건물 안내를 볼 수 있어요.',
-    noFix: '위치를 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.',
-    tryHere: '이 건물 앞에 가상으로 이동', loadError: '안내를 불러오지 못했어요. 새로고침해 주세요.',
-  },
-  en: {
-    brand: 'Deoksugung Easy Guide', map: 'Deoksugung Palace map', locate: 'My location',
-    locationIntro: 'A story appears when you get close to a building. You can tap it on the map to read it again.',
-    mapOnly: 'View map only',
-    museum: 'MMCA Deoksugung', settings: 'Preview settings',
-    language: '🇬🇧 English', nearby: 'Get closer to see photos and read the guide.',
-    photo: 'Photo', loadingPhoto: 'Loading photo…', noPhoto: 'The photo could not be loaded.', retryPhoto: 'Reload photo',
-    denied: 'Allow location access to see where you are and get guides to nearby buildings.',
-    noFix: 'Finding your location. Try again in a moment.',
-    tryHere: 'Try walking up to this building', loadError: 'The guide could not load. Please refresh.',
-  },
-};
-let language = loadSetting('language', null);
-if (!Object.hasOwn(languageCopy, language)) language = navigator.language?.startsWith('ko') ? 'ko' : 'en';
+// index.html decides the language before any module loads (saved choice, else the browser's).
+let language = Object.hasOwn(languageCopy, document.documentElement.lang) ? document.documentElement.lang : 'ko';
 const copy = () => languageCopy[language];
 
 // Readings older than this are treated as missing rather than silently reused.
@@ -53,6 +30,7 @@ const state = {
   buildings: [],
   buildingGuide: {},
   englishGuide: {},
+  palaceStory: null, // { ko, en }: { title, summary, paragraphs }
   photos: null, // null until loaded, including when a request failed
   placement: null,
   mode: 'sim',
@@ -78,6 +56,7 @@ const storySheet = createStorySheet($('#palace-story'), {
   onExpand: () => showStory(),
   onCollapse: () => leaveStory({ compact: true }),
   onDismiss: (event) => leaveStory({ keyboard: event.type !== 'click' || event.detail === 0 }),
+  labels: () => ({ readMore: copy().readMore, collapse: copy().collapseStory, close: copy().closeToMap }),
 });
 const guideSheet = createStorySheet($('#card'), {
   building: true,
@@ -91,11 +70,7 @@ const guideSheet = createStorySheet($('#card'), {
     history.back();
   },
   onDismiss: leaveGuide,
-  label: (text) => language === 'en' ? ({
-    '자세히 보기': 'Read more',
-    '건물 안내 줄이기': 'Collapse building guide',
-    '닫고 지도 보기': 'Close and return to map',
-  })[text] ?? text : text,
+  labels: () => ({ readMore: copy().readMore, collapse: copy().collapseGuide, close: copy().closeToMap }),
 });
 
 const view = createMapView($('#map'), {
@@ -112,12 +87,12 @@ const view = createMapView($('#map'), {
 function tapMap(point) {
   if (state.placing) return placeAt(toGeo(state.placement, point));
   if (locationEntry) return;
-  if (storySheet.stage() === 'compact') storySheet.close();
   if (activeGuide) closeGuide();
   selectedBuilding = null;
   view.select(null);
   if (state.mode === 'sim') state.sim.point = point;
   refresh();
+  restStory();
 }
 
 function selectBuilding(id, point) {
@@ -323,6 +298,7 @@ function closeBuildingPreview(event) {
   selectedBuilding = null;
   view.select(null);
   renderMapSheet(observe());
+  restStory();
   if (event.type === 'keydown' || event.detail === 0) {
     document.querySelector(`.building-label[data-building="${building}"]`)?.focus({ preventScroll: true });
   }
@@ -333,9 +309,9 @@ function refresh() {
   if (locationEntry === 'pending') {
     if (state.gps.denied) showLocationEntry('denied');
     else if (state.gps.error || (obs && obs.fix.accuracy > POOR_ACCURACY)) showLocationEntry('failed');
-    else if (obs) showLocationEntry(null);
+    else if (obs) leaveLocationEntry();
   }
-  if (locationEntry === 'failed' && obs?.fix.accuracy <= POOR_ACCURACY) showLocationEntry(null);
+  if (locationEntry === 'failed' && obs?.fix.accuracy <= POOR_ACCURACY) leaveLocationEntry();
   const usable = obs && !activeGuide && !state.placing && !document.hidden && !$('#map').inert &&
     !document.querySelector('dialog[open]:not([data-stage="compact"])') &&
     obs.fix.accuracy <= POOR_ACCURACY && !farFromLayout(obs);
@@ -473,20 +449,6 @@ function setMode(mode) {
   refresh();
 }
 
-const locationCopy = {
-  ko: {
-    intro: ['발길 가는 대로 둘러보세요', '가까이 있는 건물의 이야기를 보여드리기 위해 현재 위치가 필요해요.', '현재 위치 사용하기'],
-    pending: ['현재 위치를 확인하고 있어요', '잠시만 기다려 주세요.'],
-    failed: ['현재 위치를 찾지 못했어요', '하늘이 트인 곳에서 다시 시도해 보세요.', '위치 다시 확인하기'],
-    denied: ['위치 사용이 꺼져 있어요', '브라우저의 사이트 설정에서 위치를 허용한 뒤 다시 시도해 주세요.', '위치 다시 확인하기'],
-  },
-  en: {
-    intro: ['Explore at your own pace', 'Use your current location to see stories about nearby buildings.', 'Use my location'],
-    pending: ['Finding your location', 'This may take a moment.'],
-    failed: ['We couldn’t find your location', 'Try again somewhere with a clearer view of the sky.', 'Try again'],
-    denied: ['Location access is off', 'Allow location access in your browser’s site settings, then try again.', 'Try again'],
-  },
-};
 
 function showLocationEntry(stage) {
   locationEntry = stage;
@@ -499,6 +461,11 @@ function showLocationEntry(stage) {
   $('#location-entry-action').hidden = !action;
   if (action) $('#location-entry-action').textContent = action;
   renderMapSheet(observe());
+}
+
+function leaveLocationEntry() {
+  showLocationEntry(null);
+  restStory();
 }
 
 function requestLocation() {
@@ -745,10 +712,20 @@ function closeGuide() {
   rearm();
   guideSheet.close();
   refresh();
+  restStory();
+}
+
+// With nothing else at the bottom of the map (no location prompt, building, guide or notice),
+// the palace story rests there. Called on each return to that state, so its × still hides it
+// until the visitor next comes back.
+function restStory() {
+  const idle = state.palaceStory && !locationEntry && !activeGuide && !selectedBuilding && !state.placing &&
+    $('#map-sheet').hidden && storySheet.stage() === 'closed';
+  if (idle) storySheet.compact();
 }
 
 function showStory({ addHistory = true } = {}) {
-  if (!copy().storyEntry || storySheet.stage() === 'expanded') return;
+  if (!state.palaceStory || storySheet.stage() === 'expanded') return;
   rearm();
   storySheet.expand();
   if (addHistory) history.pushState({ story: true }, '');
@@ -775,6 +752,15 @@ function closeStory(keyboard = false) {
   });
 }
 
+function renderStory() {
+  const story = state.palaceStory?.[language];
+  if (!story) return;
+  $('#palace-story-title').textContent = story.title;
+  $('#palace-summary').textContent = story.summary;
+  $('#palace-body').replaceChildren(...story.paragraphs.map(paragraph));
+  storySheet.updateLabels();
+}
+
 function updateLanguage() {
   const strings = copy();
   document.documentElement.lang = language;
@@ -783,9 +769,9 @@ function updateLanguage() {
   $('#map').setAttribute('aria-label', strings.map);
   $('#language-current').textContent = strings.language;
   $('#open-settings').setAttribute('aria-label', strings.settings);
-  $('.story-map-btn').hidden = !strings.storyEntry;
-  $('#preview-close').setAttribute('aria-label', language === 'en' ? 'Close building selection' : '건물 선택 닫기');
-  if (!strings.storyEntry && storySheet.stage() === 'compact') storySheet.close();
+  $('.story-map-btn').hidden = !state.palaceStory;
+  $('#preview-close').setAttribute('aria-label', strings.closeSelection);
+  renderStory();
   if (locationEntry) showLocationEntry(locationEntry);
   for (const button of document.querySelectorAll('[data-language]')) {
     button.setAttribute('aria-pressed', String(button.dataset.language === language));
@@ -889,8 +875,8 @@ function bindControls() {
   });
   $('#location-entry-action').addEventListener('click', requestLocation);
   $('#location-entry-map-only').addEventListener('click', () => {
-    showLocationEntry(null);
     setMode(preview ? 'sim' : 'map');
+    leaveLocationEntry();
   });
   $('.story-map-btn').addEventListener('click', () => storySheet.compact());
   $('#preview-action').addEventListener('click', () => previewAction?.());
@@ -999,13 +985,14 @@ async function start() {
   bindControls();
   updateLanguage();
   if (history.state?.guide || history.state?.story) history.replaceState(null, '');
-  let area, mapDetails, buildingGuide, englishGuide;
+  let area, mapDetails, buildingGuide, englishGuide, palaceStory;
   try {
-    [area, mapDetails, buildingGuide, englishGuide] = await Promise.all([
+    [area, mapDetails, buildingGuide, englishGuide, palaceStory] = await Promise.all([
       fetchJson('data/deoksugung.json'),
       fetchJson('data/deoksugung-map.json'),
       fetchJson('data/building-guide.json'),
       fetchJson('data/building-guide-en.json'),
+      fetchJson('data/palace-story.json'),
       loadPhotoCatalog(),
     ]);
   } catch {
@@ -1019,9 +1006,11 @@ async function start() {
   state.buildings = withZones(area.buildings);
   state.buildingGuide = buildingGuide;
   state.englishGuide = englishGuide;
+  state.palaceStory = palaceStory;
   loadStoredVisits();
   const saved = loadSetting(placementKey(), null);
   setPlacement(validPlacement(saved) ? saved : realPlacement());
+  updateLanguage(); // again, now that the guides and the palace story have loaded
   enterMap();
 }
 

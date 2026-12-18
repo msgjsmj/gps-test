@@ -29,3 +29,13 @@ test('every building has a credited photo that exists', () => {
     assert.ok(photo.author && photo.license && photo.page, `${b.id} lacks its credit`);
   }
 });
+
+test('the palace story exists in Korean and English with matching paragraphs', () => {
+  const story = read('palace-story.json');
+  for (const language of ['ko', 'en']) {
+    const entry = story[language];
+    assert.ok(entry?.title.trim() && entry.summary.trim(), `${language} story lacks title or summary`);
+    assert.ok(entry.paragraphs.length && entry.paragraphs.every((text) => text.trim()), `${language} story has no full text`);
+  }
+  assert.equal(story.en.paragraphs.length, story.ko.paragraphs.length);
+});

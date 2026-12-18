@@ -82,7 +82,8 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
   const map = L.map(el, { crs, zoomControl: false, minZoom: 14, maxZoom: 21, zoomSnap: 0.25 });
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors');
-  map.attributionControl.addAttribution('<a href="https://royal.khs.go.kr/ROYAL/contents/R701000000.do?schGroupCode=dsg">궁능유적본부</a>');
+  const heritageCredit = (name) => `<a href="https://royal.khs.go.kr/ROYAL/contents/R701000000.do?schGroupCode=dsg">${name}</a>`;
+  let heritageName = null;
 
   const north = L.control({ position: 'topright' });
   north.onAdd = () => {
@@ -264,7 +265,10 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
       }
       if (changed) layoutLabels();
     },
-    setLanguage(name, { locate, museum }) {
+    setLanguage(name, { locate, museum, heritageCredit: credit }) {
+      if (heritageName) map.attributionControl.removeAttribution(heritageCredit(heritageName));
+      map.attributionControl.addAttribution(heritageCredit(credit));
+      heritageName = credit;
       locateButton.textContent = locate;
       for (const [id, { button }] of buildings) button.textContent = id === 'mmca-deoksugung' ? museum : name(id);
       layoutLabels();
