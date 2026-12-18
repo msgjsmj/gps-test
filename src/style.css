@@ -58,13 +58,15 @@ button:disabled { opacity: .45; cursor: default; }
   white-space: nowrap;
 }
 .support-btn { gap: 4px; margin-left: auto; }
-.support-tiers { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.support-tiers li { display: grid; grid-template-columns: 2.4em 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.support-tiers { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+/* A price list, not buttons: plain rows split by hairlines, no boxes. */
+.support-tiers li { display: grid; grid-template-columns: 2.4em 1fr auto; align-items: center; gap: 8px; padding: 8px 2px; }
+.support-tiers li + li { border-top: 1px solid var(--line); }
 .support-tiers li > span:first-child { font-size: 20px; text-align: center; }
 .support-tiers li > span:last-child { color: var(--body); font-size: 14px; white-space: nowrap; }
 .support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
 #support form { position: relative; }
-#support h2 { margin-right: 40px; }
+#support h2 { margin-right: 40px; text-wrap: balance; word-break: keep-all; }
 .dialog-close { position: absolute; top: 12px; right: 8px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #465e58; font-size: 25px; }
 .language { position: relative; }
 .language > summary { list-style: none; }
@@ -345,7 +347,9 @@ body.mode-gps .sim-only, body:not(.mode-gps) .gps-only { display: none; }
 #card[data-stage="compact"] :is(#card-body, #card-photo-credit) { grid-column: 1 / -1; }
 #card[data-stage="compact"]:not([data-dragging]) :is(#card-body, #card-photo-credit) { display: none; }
 #card-name { margin: 0 0 12px; font-size: 29px; line-height: 1.25; letter-spacing: -.04em; word-break: keep-all; text-wrap: balance; }
-#card-name:focus, #palace-story-title:focus, #support-title:focus { outline: none; }
+#card-name:focus, #palace-story-title:focus { outline: none; }
+#support :focus { outline: none; } /* no focus ring or tap flash anywhere in the support dialog */
+#support * { -webkit-tap-highlight-color: transparent; }
 #card-photo figure { margin: 0; }
 #card-photo img { display: block; width: 100%; max-height: 40dvh; object-fit: contain; border-radius: 10px; }
 .card-summary { margin: 12px 0; font-size: 17px; font-weight: 700; line-height: 1.65; word-break: keep-all; }
