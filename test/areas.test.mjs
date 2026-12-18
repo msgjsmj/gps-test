@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildAreas, createDwell, leadingArea } from '../src/areas.js';
+import { buildAreas, createDwell, leadingArea, locateBuilding } from '../src/areas.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../data/${name}`, import.meta.url)));
 const guide = read('deoksugung-guide.json');
@@ -15,7 +15,7 @@ test('areas follow the descriptions: shared places group buildings, places witho
   assert.deepEqual(byKey.haenggak, ['junghwajeon-haenggak']); // its own description, its own area
   assert.equal(byKey.jungmyeongjeon, undefined); // outside the walls
   assert.equal(areas.length, 9);
-  assert.equal(areas.flatMap((a) => a.buildingIds).length, buildings.length);
+  assert.deepEqual(areas.flatMap((a) => a.buildingIds).sort(), Object.keys(guide.buildingPlace).sort());
 });
 
 test('an area leads on the sum of its buildings', () => {
@@ -50,4 +50,13 @@ test('aiming runs the clock faster, from the moment it starts', () => {
   assert.equal(mixed.update('A', 1000, 2), null); // 1 s at normal speed, then aimed
   assert.equal(mixed.update('A', 1900, 2), null);
   assert.equal(mixed.update('A', 2000, 1), 'A'); // 1000 + 2 × 1000 = 3000
+});
+
+test('the position winner stays individual and heading only speeds that same building', () => {
+  const position = { ranked: [{ id: 'seogeodang', p: 0.42 }, { id: 'jeukjodang', p: 0.36 }] };
+  const other = { ranked: [{ id: 'jeukjodang', p: 0.72 }] };
+  const same = { ranked: [{ id: 'seogeodang', p: 0.52 }] };
+  assert.deepEqual(locateBuilding({ position, heading: other }), { current: 'seogeodang', p: 0.42, aimed: false });
+  assert.deepEqual(locateBuilding({ position, heading: same }), { current: 'seogeodang', p: 0.42, aimed: true });
+  assert.deepEqual(locateBuilding({ position: { ranked: [{ id: 'seogeodang', p: 0.29 }] }, heading: same }), { current: null, p: 0.29, aimed: false });
 });

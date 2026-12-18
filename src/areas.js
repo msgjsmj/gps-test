@@ -49,3 +49,16 @@ export function createDwell(dwellMs) {
     remaining: () => (key === null || fired ? 0 : Math.max(0, (dwellMs - elapsed) / rate)), // wall time at the current rate
   };
 }
+
+// Position chooses a single building. Heading accelerates the same candidate without
+// changing its identity, so dwell resets whenever the position winner changes.
+export function locateBuilding({ position, heading }) {
+  const lead = position.ranked[0];
+  const current = lead?.p >= AREA_DEFAULTS.minProbability ? lead.id : null;
+  const aim = heading?.ranked[0];
+  return {
+    current,
+    p: lead?.p ?? 0,
+    aimed: !!current && aim?.id === current && aim.p >= AREA_DEFAULTS.aimProbability,
+  };
+}

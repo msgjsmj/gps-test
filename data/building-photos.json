@@ -104,5 +104,13 @@
   "page": "https://commons.wikimedia.org/wiki/File:Changgyeonggung_2023-11-02.jpg",
   "title": "File:Changgyeonggung 2023-11-02.jpg",
   "note": "Commons titles this Changgyeonggung, but its GPS (37.565685, 126.974852) is Deoksugung's Junghwajeon terrace; the small red-walled corner building mid-frame is the haenggak. The credit shows author and license only."
+ },
+ "mmca-deoksugung": {
+  "file": "assets/buildings/mmca-deoksugung.jpg",
+  "author": "Dkdksjsh",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "page": "https://commons.wikimedia.org/wiki/File:National_Museum_of_Modern_and_Contemporary_Art,_Deoksugung_(2017).jpg",
+  "title": "File:National Museum of Modern and Contemporary Art, Deoksugung (2017).jpg"
  }
 }

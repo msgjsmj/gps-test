@@ -1,0 +1,919 @@
+{
+  "date": "2026-10-26",
+  "timezone": "Asia/Seoul",
+  "purpose": "Pre-migration inventory; no source files copied",
+  "exclusions": [
+    ".git",
+    "node_modules",
+    ".DS_Store",
+    "__pycache__",
+    ".env* except .env.example"
+  ],
+  "sources": {
+    "gps-guide": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-22/new-chat-6/gps-test-main",
+      "files": [
+        {
+          "path": ".gitignore",
+          "bytes": 46,
+          "sha256": "13ae074a55cfc35cd031428558f694c719a7efb1b88e718c8e1be1ab02d61802"
+        },
+        {
+          "path": ".nojekyll",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "PROJECT.md",
+          "bytes": 51455,
+          "sha256": "2599d5de154850d41494f10f4927d9c858784b2f644c40d2923d81ec724ba1b7"
+        },
+        {
+          "path": "assets/buildings/daehanmun.jpg",
+          "bytes": 201036,
+          "sha256": "73e4ea4e5d68aa12c7ceae3618d531dfb12782bbf51de52824860af637e9644f"
+        },
+        {
+          "path": "assets/buildings/deokhongjeon.jpg",
+          "bytes": 172046,
+          "sha256": "62e82938353b77aff25a2b5a7e32e70aefc2d535d31545ed8f4f610abc499c92"
+        },
+        {
+          "path": "assets/buildings/dondeokjeon.jpg",
+          "bytes": 373028,
+          "sha256": "3e4c1fb31b6dafaa79841dd82bfc466eb260137b5e1f81c4df249f82784e39ad"
+        },
+        {
+          "path": "assets/buildings/gwangmyeongmun.jpg",
+          "bytes": 179597,
+          "sha256": "92afa85fad52cb4c05e29f312d74474c1c231f9fb62307bd995fca43eb5f366a"
+        },
+        {
+          "path": "assets/buildings/hamnyeongjeon.jpg",
+          "bytes": 144087,
+          "sha256": "742e3fecf7845cbc8f6c245f6c263b2b04b1d3739e1c7e2bf6533e17ef2527e4"
+        },
+        {
+          "path": "assets/buildings/jeonggwanheon.jpg",
+          "bytes": 284511,
+          "sha256": "b4a8e9c85aa856facd75b306ae1895580e8b940a971994560d130cc538b25aea"
+        },
+        {
+          "path": "assets/buildings/jeukjodang.jpg",
+          "bytes": 295636,
+          "sha256": "cbb7cf693595ad3100eac3f437c69820b07066f6c40054bcb2524c84d6a23cb7"
+        },
+        {
+          "path": "assets/buildings/junghwajeon-haenggak.jpg",
+          "bytes": 335939,
+          "sha256": "59105f5f2814de946aa3520715522fc94d4ddb7a6b829dd0d027dd6975de7d26"
+        },
+        {
+          "path": "assets/buildings/junghwajeon.jpg",
+          "bytes": 193214,
+          "sha256": "05fc42e635754bdd163726e8f59b5806be300184c5438c51f5c01431ea9fc390"
+        },
+        {
+          "path": "assets/buildings/junghwamun.jpg",
+          "bytes": 206238,
+          "sha256": "80073ec80ff1ca749fb53dfa49f0e782d8f509e38e1f2f8b247e6cfe5c31be32"
+        },
+        {
+          "path": "assets/buildings/junmyeongdang.jpg",
+          "bytes": 244011,
+          "sha256": "70a96a2690ce00ce35f7c227427d5d18b95724431354038bf979289e5a23f124"
+        },
+        {
+          "path": "assets/buildings/seogeodang.jpg",
+          "bytes": 233626,
+          "sha256": "66b60fe1cb2096cbca3c31e60b91313eb482f59fde4198edb255826f40c18143"
+        },
+        {
+          "path": "assets/buildings/seokjojeon.jpg",
+          "bytes": 193588,
+          "sha256": "95121e0fd67ce6602c066ef23a6495c98b3b133125ed96abb597c5951c66e73d"
+        },
+        {
+          "path": "data/building-photos.json",
+          "bytes": 4913,
+          "sha256": "e848b49dcea138520e0a373117a19c7dd33ba111fd5bc0961b2d7274d7317de9"
+        },
+        {
+          "path": "data/deoksugung-guide.json",
+          "bytes": 21922,
+          "sha256": "a30105bb489a7e6f4c53b04ec3b3d18312ca29f644325240a181de11767915fd"
+        },
+        {
+          "path": "data/deoksugung.json",
+          "bytes": 7337,
+          "sha256": "c2a4230694c8f326c9a803143ed99d5e55a4a9700b196a99f00e011937d7b5cd"
+        },
+        {
+          "path": "index.html",
+          "bytes": 13649,
+          "sha256": "3a86d0ff1b0cc3caea22196abfc6908ef00964ca508106c171b3c957a76f0cec"
+        },
+        {
+          "path": "package.json",
+          "bytes": 247,
+          "sha256": "4a239ab3652aa00a51b5356ccb8522c8e3f7c66fce251eae6784ded102df64cb"
+        },
+        {
+          "path": "src/app.js",
+          "bytes": 42775,
+          "sha256": "da9d74ccd57ab5f7f0ed478b56240fc26a0abbaf5cd7747a8b8f83066b5e5152"
+        },
+        {
+          "path": "src/areas.js",
+          "bytes": 2612,
+          "sha256": "bfe61a005b184439f968d7a86a383c8765d50ca2c14573029fd7fa6330c40053"
+        },
+        {
+          "path": "src/geo.js",
+          "bytes": 3769,
+          "sha256": "5088e2c26dc272346e9df07048c02ff08eb70072fb457c17583531f6f2d48a82"
+        },
+        {
+          "path": "src/judge.js",
+          "bytes": 4667,
+          "sha256": "c30b7caf7e65121aae2ce9b7e21387fc3b347c8e5f6ba8c9623ca34b2daac45b"
+        },
+        {
+          "path": "src/map-view.js",
+          "bytes": 8560,
+          "sha256": "756eb1822c8dfe48b12bcce49daa5ed6958a5fb13c73993b5e76eec3d031c456"
+        },
+        {
+          "path": "src/sensors.js",
+          "bytes": 4669,
+          "sha256": "cb58e7dd182e1b2ac841c72d1a1b011202a2bce2cbc12b7df76a4c297d2be83d"
+        },
+        {
+          "path": "src/stats.js",
+          "bytes": 3052,
+          "sha256": "3f0ae8ed22a7531931dcbffc27ff4a3f734cd262da75052e7fc29f5f03a56c42"
+        },
+        {
+          "path": "src/store.js",
+          "bytes": 3500,
+          "sha256": "86093c1d0edc2e3cb3ef60707245dbdcf75bd3e74f02a94acf49c3b9e4262549"
+        },
+        {
+          "path": "src/style.css",
+          "bytes": 10813,
+          "sha256": "48c6a4454504f5f7ed7c844b606abf8c64b5c3683c2feb67f332c8ed8655401d"
+        },
+        {
+          "path": "src/zones.js",
+          "bytes": 2682,
+          "sha256": "462c739c611d0d2a8d255a7d0d4b7f4d8cdf81a58be80060ca3f928f8e8784f9"
+        },
+        {
+          "path": "test/area.test.mjs",
+          "bytes": 2060,
+          "sha256": "3b45b6efd5221492feba6d1f0857b4f17b23fe8d88700106ba385aee039f3472"
+        },
+        {
+          "path": "test/areas.test.mjs",
+          "bytes": 2734,
+          "sha256": "7e057069dfeb4bf0a3733fce7f4a3e3517437a58815f739a1d02e22117b117b4"
+        },
+        {
+          "path": "test/geo.test.mjs",
+          "bytes": 2023,
+          "sha256": "365f9cba5290a1785229078827edbba866efd0c34996d5ca263fff1652505111"
+        },
+        {
+          "path": "test/guide.test.mjs",
+          "bytes": 1137,
+          "sha256": "48f75699f95eab51d817d23fb3d7145806f827bc67c55953b06c2067915906f1"
+        },
+        {
+          "path": "test/judge.test.mjs",
+          "bytes": 5473,
+          "sha256": "70de6d99d7c2a66ba13a9b5f31de47a26433b6ebdddd3dfe22eed1a8026a5eb4"
+        },
+        {
+          "path": "test/sensors.test.mjs",
+          "bytes": 3473,
+          "sha256": "da2aa12e808ff28079b0050c5b928bc67346fa7431012041a80b3e659b917249"
+        },
+        {
+          "path": "test/stats.test.mjs",
+          "bytes": 3901,
+          "sha256": "f3736cd625b498c6292c74b67fe0105a8ca2de6dc34183ebce92695e9bea7c88"
+        },
+        {
+          "path": "tools/build-area.mjs",
+          "bytes": 5040,
+          "sha256": "67fe808de93dd959a13b3367dbd5811b0693ce1aba633cad4c80a72616489a21"
+        },
+        {
+          "path": "tools/import-guide.mjs",
+          "bytes": 3454,
+          "sha256": "0af78145f9f5056147b9f2abbad3a0b415fc89602524229f88ac0d241124ce57"
+        },
+        {
+          "path": "tools/serve.py",
+          "bytes": 618,
+          "sha256": "b3ff3051c188351c8ff9d1d7a319101f42d3dc04d6b1db698a1eeae4f16cf034"
+        }
+      ],
+      "fileCount": 41,
+      "totalBytes": 3273138
+    },
+    "easy-guide-map": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-08/new-chat-2/outputs/meorago-deoksugung-map",
+      "files": [
+        {
+          "path": ".gitignore",
+          "bytes": 36,
+          "sha256": "7842cad85c7d49ef5c9901c62f3f9b3d9ce3aa91323651c11365ad1fa0da8fed"
+        },
+        {
+          "path": ".nojekyll",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "README.md",
+          "bytes": 4010,
+          "sha256": "0e0bd942abd1816fb4aa02c7411e6211700b7b2c27365881ff424246fac93ef5"
+        },
+        {
+          "path": "app.js",
+          "bytes": 7885,
+          "sha256": "07e2a6e8ce205dea7736d2f087dc3624e7584561589ec7b0c7e0c840759cd3c6"
+        },
+        {
+          "path": "assets/deoksugung-map.jpg",
+          "bytes": 162483,
+          "sha256": "310b1fce0e7eb6e4002f6db258d839cfab391dfc828f1ac5a440453969f007ab"
+        },
+        {
+          "path": "assets/easy-guide-wordmark.svg",
+          "bytes": 724,
+          "sha256": "69cd67bf2d8ca9636750e8f3edaefb50783d54e415c9426b8fe9135ab5857abf"
+        },
+        {
+          "path": "content.js",
+          "bytes": 21586,
+          "sha256": "457f24b8822129bf2e65fb0686ec6adcaf245222e9c0c78da253b0396232f390"
+        },
+        {
+          "path": "index.html",
+          "bytes": 3752,
+          "sha256": "8740015c3072a92e19bb1c6cdcbece26beefdc616c4ba8f9dfeadaba4047a27e"
+        },
+        {
+          "path": "style.css",
+          "bytes": 11402,
+          "sha256": "d75e12f3439c2219dad67cf0c862205ba8fa409d4cde35ed39f946c68b3902f4"
+        }
+      ],
+      "fileCount": 9,
+      "totalBytes": 211878
+    },
+    "photo-v1": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-08/new-chat-2/work/deploy-meorago-v1",
+      "files": [
+        {
+          "path": ".nojekyll",
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "README.md",
+          "bytes": 187,
+          "sha256": "0761f817d8f947f84efa183e7feae22b94a335a34eb50bb9cf9f46b49a2fc79a"
+        },
+        {
+          "path": "app.js",
+          "bytes": 3900,
+          "sha256": "dd0f29150c9ce6ce20f214f4a02b6864781e083a410bb2ce475f47d76c6de8d7"
+        },
+        {
+          "path": "assets/IMG_6817.jpeg",
+          "bytes": 776330,
+          "sha256": "b8d2407e64cd90795882bbe7d03f3a7d3eef72cf8892124d00cc974c023ba533"
+        },
+        {
+          "path": "assets/IMG_6822.jpeg",
+          "bytes": 234303,
+          "sha256": "4ab0075e02b5131723eee1a7bcc2943fe74ab24796d5c632abb2c6566b99e855"
+        },
+        {
+          "path": "content.js",
+          "bytes": 21589,
+          "sha256": "b27085254f33aeac0a262503c885ed13b6e496240e5d942e80629ee869abce68"
+        },
+        {
+          "path": "index.html",
+          "bytes": 2549,
+          "sha256": "06fba00cec678a2cdf18e06b630fa2f08838e91e600b1126c42e7f9de083a77c"
+        },
+        {
+          "path": "style.css",
+          "bytes": 11402,
+          "sha256": "5029c972c3891af4964cfbf79c02801239db3d9a9dff34ff65093d84c7dd4bd9"
+        }
+      ],
+      "fileCount": 8,
+      "totalBytes": 1050260
+    },
+    "photo-ai-v2": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-08/new-chat-2/versions/v2",
+      "files": [
+        {
+          "path": ".env.example",
+          "bytes": 480,
+          "sha256": "b4ca8dc09232cc76f0e8cc86917a74e685f09aa529754bf2e38e0336728c7479"
+        },
+        {
+          "path": ".gitignore",
+          "bytes": 40,
+          "sha256": "0ea41d231fdfe48d0b3873339f9763704a2a51ae28ed0ccdee116a74a18c161c"
+        },
+        {
+          "path": "CURRENT_TASKS.md",
+          "bytes": 14510,
+          "sha256": "b9b8f25544d2fc51eb18738fc9b691d38c54a8b0bbed20f7587a40d36c5377dc"
+        },
+        {
+          "path": "HANDOFF.md",
+          "bytes": 11536,
+          "sha256": "d8d9856542c5f3ba0904a88cd045dbf5474ca95902d4d0d6d45edbe099985192"
+        },
+        {
+          "path": "IMPLEMENTATION_PLAN.md",
+          "bytes": 21292,
+          "sha256": "2f40f3fc11478c9fac6c9f036367015d509ab5c157531b7082d43b1dee451b6e"
+        },
+        {
+          "path": "changgyeonggung/app.js",
+          "bytes": 3300,
+          "sha256": "b2ea0919e9b4f95d6ae87e8f346025385bbc51a8bb08f1e189103738b900471e"
+        },
+        {
+          "path": "changgyeonggung/content.js",
+          "bytes": 2395,
+          "sha256": "f235376868b41fcfa4a44cca513fc7e4292729be271eb44e77e3e768cff86785"
+        },
+        {
+          "path": "changgyeonggung/index.html",
+          "bytes": 3689,
+          "sha256": "1a2d30d9097d13d5d567c11eafeb2bd6347104a46d322174dfb590e1a0ab83ca"
+        },
+        {
+          "path": "changgyeonggung/mobile-preview.html",
+          "bytes": 662,
+          "sha256": "5480959280ef3a10743fd9148839f73f49edfdd20c6f2336988a1315583b8a30"
+        },
+        {
+          "path": "changgyeonggung/myeongjeongjeon-mobile-preview.html",
+          "bytes": 679,
+          "sha256": "1826a3ca69d01782d6fcc7e3199fef33fec347d402d1c654974ddefa3fe9a339"
+        },
+        {
+          "path": "changgyeonggung/reading-mobile-preview.html",
+          "bytes": 672,
+          "sha256": "bb73e590bdbd9925b5fc8983b0775a3fabdf7217eacecd5c0f9b18f0e73b8893"
+        },
+        {
+          "path": "changgyeonggung/reading-preview.html",
+          "bytes": 2582,
+          "sha256": "b0306a429bb13598e2d43fe20f836089511215198d21b3ae1e1a14bfd4df6e76"
+        },
+        {
+          "path": "changgyeonggung/recent.js",
+          "bytes": 3003,
+          "sha256": "2c5a03d9a77327f02d628c02eecdceb67d34ee72e8ecf4c9dfbc79ba0a5ab7b2"
+        },
+        {
+          "path": "changgyeonggung/style.css",
+          "bytes": 12846,
+          "sha256": "92189b9de3bbb50ea0b8ea46794032538a6b946992100dbc88cf22d43f4fe686"
+        },
+        {
+          "path": "deoksugung/app.js",
+          "bytes": 3328,
+          "sha256": "e89414531dce6e22ea3f04744b5260a4c42e2b95da13fd989066aa04889ae99b"
+        },
+        {
+          "path": "deoksugung/assets/IMG_6817.jpeg",
+          "bytes": 776330,
+          "sha256": "b8d2407e64cd90795882bbe7d03f3a7d3eef72cf8892124d00cc974c023ba533"
+        },
+        {
+          "path": "deoksugung/assets/IMG_6822.jpeg",
+          "bytes": 234303,
+          "sha256": "4ab0075e02b5131723eee1a7bcc2943fe74ab24796d5c632abb2c6566b99e855"
+        },
+        {
+          "path": "deoksugung/content.js",
+          "bytes": 2901,
+          "sha256": "c76cfedf8d67d7eb4e461022ddeb6bd6b99abaae4e11e9c157eb54fe3b8da9dc"
+        },
+        {
+          "path": "deoksugung/header-concepts.html",
+          "bytes": 6573,
+          "sha256": "1f6d3c9a35f33fd217c5b137a93ca7f50b56ebf33d9dcadfe7396f1c50f13ec6"
+        },
+        {
+          "path": "deoksugung/index.html",
+          "bytes": 3657,
+          "sha256": "dfe37ecbc1a1b6f0ea349c2ea5cac9447c30d26b20c3e61fd00b7d2c46bb6720"
+        },
+        {
+          "path": "deoksugung/mobile-preview.html",
+          "bytes": 662,
+          "sha256": "359edf1907dd9ad1e80f54001846968769ed876f671c752f70ac1acb249ac080"
+        },
+        {
+          "path": "deoksugung/recent.js",
+          "bytes": 2998,
+          "sha256": "d32c8a89c0778bb133a6d9260f812b3b6591078c0b4da7645adb4169a78aecb0"
+        },
+        {
+          "path": "deoksugung/style.css",
+          "bytes": 12229,
+          "sha256": "7c8a4502d61ac6e920a12c5780d2f8f14619690a0a3621a4d3e0ed8e7c13cb25"
+        },
+        {
+          "path": "package.json",
+          "bytes": 372,
+          "sha256": "141abfc5c4f0394cc4d3863487e1c6989dd4b357fbce23f5ff821168c406c7ce"
+        },
+        {
+          "path": "server/README.md",
+          "bytes": 6887,
+          "sha256": "ebf750539b45aa81d930185014cf0c7014202b3d5004bd751cf2621c331fd779"
+        },
+        {
+          "path": "server/evaluate.mjs",
+          "bytes": 3980,
+          "sha256": "60c7643b0cda0a75c3adf20174346fd65e6c45b0ae0a962753dae8cde1c9f9c4"
+        },
+        {
+          "path": "server/gemini.mjs",
+          "bytes": 3295,
+          "sha256": "2b4a9fbe0e409b3ca7a019e4c95b6c6ffcccb3a7cdbaf3fc2f1037ff03871004"
+        },
+        {
+          "path": "server/gemini.test.mjs",
+          "bytes": 4039,
+          "sha256": "d97a59569c89736d35b2b93867aad80e91c83a7640fb11b72c02c88d4cd27b7a"
+        },
+        {
+          "path": "server/provider.mjs",
+          "bytes": 9181,
+          "sha256": "3e752208a9f153cc647b123a984d4c76cec540c81ca8bfda5bb2280307998c04"
+        },
+        {
+          "path": "server/server.mjs",
+          "bytes": 12205,
+          "sha256": "94f00ff79d552a3178e038ce3574a7dcb201415a9299411b82c98d28f3051e6d"
+        },
+        {
+          "path": "server/server.test.mjs",
+          "bytes": 7486,
+          "sha256": "b24e6921d95f8c8b17c2f816e59af8545a842b528ff8db1630880fc7ec8d5076"
+        },
+        {
+          "path": "server/setup-key.mjs",
+          "bytes": 1455,
+          "sha256": "60d9647f67d581469be2f02cae0fe8391ea63be772026de3f965e65b858a99de"
+        },
+        {
+          "path": "shared/app.js",
+          "bytes": 6262,
+          "sha256": "dfbfce35973213d0a0380d82a3072efeb9d36ad1d254631f5c084993855e657c"
+        },
+        {
+          "path": "shared/recent-legacy.js",
+          "bytes": 7574,
+          "sha256": "91429d3543d21df121e75a77bbe056c113dab5f1afb7985e5f24df6d128990b1"
+        }
+      ],
+      "fileCount": 34,
+      "totalBytes": 1183403
+    },
+    "frozen-v1": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-08/new-chat-2/versions/v1",
+      "files": [
+        {
+          "path": "changgyeonggung/app.js",
+          "bytes": 3300,
+          "sha256": "b2ea0919e9b4f95d6ae87e8f346025385bbc51a8bb08f1e189103738b900471e"
+        },
+        {
+          "path": "changgyeonggung/content.js",
+          "bytes": 2395,
+          "sha256": "f235376868b41fcfa4a44cca513fc7e4292729be271eb44e77e3e768cff86785"
+        },
+        {
+          "path": "changgyeonggung/index.html",
+          "bytes": 2604,
+          "sha256": "63db8ee1e8f91db0a1d665b1898bcca2f799cc3ac88ff3a54fcd8585ba5f0cdc"
+        },
+        {
+          "path": "changgyeonggung/mobile-preview.html",
+          "bytes": 662,
+          "sha256": "5480959280ef3a10743fd9148839f73f49edfdd20c6f2336988a1315583b8a30"
+        },
+        {
+          "path": "changgyeonggung/myeongjeongjeon-mobile-preview.html",
+          "bytes": 679,
+          "sha256": "1826a3ca69d01782d6fcc7e3199fef33fec347d402d1c654974ddefa3fe9a339"
+        },
+        {
+          "path": "changgyeonggung/reading-mobile-preview.html",
+          "bytes": 672,
+          "sha256": "bb73e590bdbd9925b5fc8983b0775a3fabdf7217eacecd5c0f9b18f0e73b8893"
+        },
+        {
+          "path": "changgyeonggung/reading-preview.html",
+          "bytes": 2582,
+          "sha256": "b0306a429bb13598e2d43fe20f836089511215198d21b3ae1e1a14bfd4df6e76"
+        },
+        {
+          "path": "changgyeonggung/style.css",
+          "bytes": 11050,
+          "sha256": "9f6e85fc1b000f28c052d33ed23869f77b73c259b01f4785df270b1f3850d06b"
+        },
+        {
+          "path": "deoksugung/app.js",
+          "bytes": 3328,
+          "sha256": "e89414531dce6e22ea3f04744b5260a4c42e2b95da13fd989066aa04889ae99b"
+        },
+        {
+          "path": "deoksugung/assets/IMG_6817.jpeg",
+          "bytes": 776330,
+          "sha256": "b8d2407e64cd90795882bbe7d03f3a7d3eef72cf8892124d00cc974c023ba533"
+        },
+        {
+          "path": "deoksugung/assets/IMG_6822.jpeg",
+          "bytes": 234303,
+          "sha256": "4ab0075e02b5131723eee1a7bcc2943fe74ab24796d5c632abb2c6566b99e855"
+        },
+        {
+          "path": "deoksugung/content.js",
+          "bytes": 2901,
+          "sha256": "c76cfedf8d67d7eb4e461022ddeb6bd6b99abaae4e11e9c157eb54fe3b8da9dc"
+        },
+        {
+          "path": "deoksugung/header-concepts.html",
+          "bytes": 6573,
+          "sha256": "1f6d3c9a35f33fd217c5b137a93ca7f50b56ebf33d9dcadfe7396f1c50f13ec6"
+        },
+        {
+          "path": "deoksugung/index.html",
+          "bytes": 2574,
+          "sha256": "5f900f8610f439e8588b5181395f95deeed8e9732eb478c9b9fd0f75dcc3f4db"
+        },
+        {
+          "path": "deoksugung/mobile-preview.html",
+          "bytes": 662,
+          "sha256": "359edf1907dd9ad1e80f54001846968769ed876f671c752f70ac1acb249ac080"
+        },
+        {
+          "path": "deoksugung/style.css",
+          "bytes": 10433,
+          "sha256": "c102fe6a8ae6e38c95f3a2dc7b64d91e8ef204da2f9ac85bff3b5431094943c1"
+        },
+        {
+          "path": "manifest.json",
+          "bytes": 1517,
+          "sha256": "648b443c2987037020db20080777063dc37afb3cc799e394665f0b0abf968361"
+        }
+      ],
+      "fileCount": 17,
+      "totalBytes": 1062565
+    },
+    "v2-evidence": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-19/v1-v2-users-puhahasu-documents-codex",
+      "files": [
+        {
+          "path": "outputs/API결제_연결필요.png",
+          "bytes": 50863,
+          "sha256": "69b8a8deeecc8aa89fe1cb8896e09eecc790a783560d1295067a6db732375d36"
+        },
+        {
+          "path": "outputs/API키_발급전_설정.png",
+          "bytes": 35526,
+          "sha256": "ff2aeba10d23e3ac225b3d41d801f0fb4356f972b493ac131a70a9ea263e630b"
+        },
+        {
+          "path": "outputs/Gemini_전용키_생성완료.png",
+          "bytes": 363980,
+          "sha256": "8f22a261e1295744d7c1e33501fdd978f024594ad3c26b71e2ceb3f5b30f0a66"
+        },
+        {
+          "path": "outputs/머라고_A1_Gemini연결_진행상태.md",
+          "bytes": 1515,
+          "sha256": "2e1e918b41236bedb7f19213839d0c1adea45693be3762c35d2ab85e1c8e159e"
+        },
+        {
+          "path": "outputs/머라고_A1_무료해석_대안검토.md",
+          "bytes": 6218,
+          "sha256": "2b03454db5b0200fadf34928c3ad595c9f22bfa0642c35fa68e5a0c8bafdb63f"
+        },
+        {
+          "path": "outputs/머라고_A1_새키연결_검증결과.md",
+          "bytes": 4901,
+          "sha256": "ef6cf152cd809df3eac46b3eb9bddd9832090af46901e8200e8d5faf92925d98"
+        },
+        {
+          "path": "outputs/머라고_A2_생성결과_상세.json",
+          "bytes": 21510,
+          "sha256": "07e0255b207c64a832e983cc2bfe6539fbf61f21986c980e7e30ab03dd5b8a66"
+        },
+        {
+          "path": "outputs/머라고_A2_설명품질_검증결과.md",
+          "bytes": 7008,
+          "sha256": "4077791d7ecc2da5030483fd2eedbed7bbbc2791f95af969e9702c7266a2816d"
+        },
+        {
+          "path": "outputs/머라고_v2_API연결_확인결과.md",
+          "bytes": 1580,
+          "sha256": "80aad3c67275c46c7be6640be3fcf78e21474a67b1a90e35d9ed6a7291519a4f"
+        },
+        {
+          "path": "outputs/머라고_v2_UX_정리_총괄공유.md",
+          "bytes": 12115,
+          "sha256": "0b11a0e74dc47218fac231c8b44a3700351a83833ef8326ad30f5be3a6466d6c"
+        },
+        {
+          "path": "outputs/머라고_v2_구현방식과_개발태스크.md",
+          "bytes": 6041,
+          "sha256": "bb2761e48d57bc75ffde0f2fcb976db66bfa41c01fe8f644b2ae92db48b0e22e"
+        },
+        {
+          "path": "outputs/머라고_v2_두단계_작업계획.md",
+          "bytes": 5136,
+          "sha256": "9d1c75b15fe20be26ebdaa4c47e8057205cf825dddd215dde9778d8321957691"
+        },
+        {
+          "path": "outputs/머라고_v2_태스크2_진행상태.md",
+          "bytes": 2820,
+          "sha256": "41c94a645495b3d51bd1b24fdcbac4179c39fba3d5f0b54767e1be771bf3e287"
+        },
+        {
+          "path": "work/a2/cases.json",
+          "bytes": 1262,
+          "sha256": "90a64b0ca32421dc8cc670814cf3624c7df803cb25b8080f3b818669b26ded3c"
+        },
+        {
+          "path": "work/a2/changgyeong.jpg",
+          "bytes": 354400,
+          "sha256": "0968890ee4d4c31b5032eb53367226e21421a178ee894baf33df43e9701c10a1"
+        },
+        {
+          "path": "work/a2/entrance.jpg",
+          "bytes": 468183,
+          "sha256": "5dc84956c259a4c5ba3f60bbc56de6e720d394dc46c29f0bbe37e0d35543c811"
+        },
+        {
+          "path": "work/a2/injeong-text.png",
+          "bytes": 1674600,
+          "sha256": "91b6fd99a51030b48451924938b218e2a4b8423739040275ce5980cc368a31d2"
+        },
+        {
+          "path": "work/a2/injeongjeon-public.jpg",
+          "bytes": 193925,
+          "sha256": "d9e58bf7ef1bd5172be604902372643bb384488f291431e9945bb7edf8c02ba9"
+        },
+        {
+          "path": "work/a2/junghwa.jpg",
+          "bytes": 147674,
+          "sha256": "ca9ae0d8ec8db637da8e50417f60a451767ff31f05feef3c8f60cff5fffa716d"
+        },
+        {
+          "path": "work/a2/myeongjeong.jpg",
+          "bytes": 245602,
+          "sha256": "7f5caa44b657b6702016302614a549940221490432bfa33df478577269084296"
+        },
+        {
+          "path": "work/a2/results.json",
+          "bytes": 14646,
+          "sha256": "7c149d761e16e5610bdb0829213fe012f70cd2dabd47a95faeae8a1016741d6a"
+        },
+        {
+          "path": "work/a2/seonjeong-text.png",
+          "bytes": 1602217,
+          "sha256": "cfd819b20d4c14ac12b3a4b4ac7c5b3eb68f4e53e08efaf89fc83787f3063611"
+        },
+        {
+          "path": "work/a2/seonjeongjeon-public.jpg",
+          "bytes": 260677,
+          "sha256": "9adaf6faee047b2866e0b2e9a23762a1e0ee667c6bea4434bfe41eb17d816c72"
+        },
+        {
+          "path": "work/a2/unseen-cases.json",
+          "bytes": 618,
+          "sha256": "25f8fd3be39022e6093c10d7e23a69e3be9cabe2927013c356b6c45c1dc32451"
+        },
+        {
+          "path": "work/a2/unseen-results.json",
+          "bytes": 5339,
+          "sha256": "4f9596de3dd48186e17654bcac50a48e19b0ffb98e0dcc706747a76eb3a65345"
+        },
+        {
+          "path": "work/check-gemini-model.mjs",
+          "bytes": 382,
+          "sha256": "13fe334e76c29741b9448ecbaca8eab26840cca16855ae42267884ad059e64f0"
+        },
+        {
+          "path": "work/compare_a1.py",
+          "bytes": 7396,
+          "sha256": "075cff3ee08403cb3384746cc13a0848308c09b959fefc24d2f2cbc996938aa4"
+        },
+        {
+          "path": "work/finalize_gemini.py",
+          "bytes": 7938,
+          "sha256": "8688ca943b489cab32ccd8bd98bbc9c9deb9329ba93d8b822afcf18b95e3b431"
+        },
+        {
+          "path": "work/gemini-diagnostic.mjs",
+          "bytes": 1620,
+          "sha256": "b3f1bea2e81b9803ffa76ee599ebbf530aa47eddffbd4c8c4d8c3f00c30f98a9"
+        },
+        {
+          "path": "work/gemini-entrance-check.mjs",
+          "bytes": 1622,
+          "sha256": "dc885aec19207a52dce6ec5b5c85c2f3c7d233f7d790d180ea1187109f1c31c2"
+        },
+        {
+          "path": "work/gemini-public.html",
+          "bytes": 3714,
+          "sha256": "b3649233d17d32344bf7b1a68274675313bcf89fcc0070a779d938712b1ca745"
+        },
+        {
+          "path": "work/gemini-second-result.json",
+          "bytes": 2245,
+          "sha256": "209e0cef2a2cb02bd580d68d222a607b1e5fe659a68cb7fb27df05bf2f417fe0"
+        },
+        {
+          "path": "work/implement.py",
+          "bytes": 7607,
+          "sha256": "e4542005aa88561241d927cea3395e218ea51d261761a2cb592b47fba2592cee"
+        },
+        {
+          "path": "work/list-gemini-models.mjs",
+          "bytes": 410,
+          "sha256": "3760a25d697205b7d5afbe5832fc291b43bedfbdcc3582a76a54c99dec3098d4"
+        },
+        {
+          "path": "work/live-acceptance.json",
+          "bytes": 4129,
+          "sha256": "268c1f52c5e19b063e6ae8ce6c3a76ab6760c5347bc70a11fff3466bed1cd483"
+        },
+        {
+          "path": "work/live-acceptance.mjs",
+          "bytes": 1362,
+          "sha256": "9371b3bc7f5dfd74a2bc2b96d2c35e9205156cf8774e3473b08180288356063a"
+        },
+        {
+          "path": "work/protected-hashes.json",
+          "bytes": 5595,
+          "sha256": "5909b85cb03ed5845c093b4050b5f29e3ec118ee3027da5d0e4cf275257fb2c4"
+        },
+        {
+          "path": "work/public.html",
+          "bytes": 3049,
+          "sha256": "b32d39d6b57059dbc282bdf9966e79cd0f06f02ec6a9ed2ea78f3815805c9e7c"
+        },
+        {
+          "path": "work/qa-server.mjs",
+          "bytes": 768,
+          "sha256": "2bbd3eac5a3bf6681a90d95f5b3ada97923c95a0f207205692c866bb138dc6ba"
+        },
+        {
+          "path": "work/recent-mobile.png",
+          "bytes": 50295,
+          "sha256": "f7a7b285673e62ad9decbb1f2c610ef0e675615815f1649c108c43cb067357e6"
+        },
+        {
+          "path": "work/replan.py",
+          "bytes": 12354,
+          "sha256": "0d61c0187357cd27e848abb30b46612c50a05c7e684f0f1cd3cebd869f6d9050"
+        },
+        {
+          "path": "work/test.cjs",
+          "bytes": 3116,
+          "sha256": "27cb42f8d7f378b178f03d12be586411385a49934afc0e25cb2fb209ac90f536"
+        },
+        {
+          "path": "work/write_plan.py",
+          "bytes": 22331,
+          "sha256": "9d25a7af89913106904e4b0b19719bdba9754ed91776267e2460f52e9b2fe1d2"
+        }
+      ],
+      "fileCount": 43,
+      "totalBytes": 5624289
+    },
+    "legal": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-20/meorago-legal-review/outputs",
+      "files": [
+        {
+          "path": "meorago-legal-review-2026-10-20.md",
+          "bytes": 23456,
+          "sha256": "b81540ca42901f1129e67902d9745eafd5f4bb3e2918581697325603a73ec37e"
+        }
+      ],
+      "fileCount": 1,
+      "totalBytes": 23456
+    },
+    "recovered-content": {
+      "sourceDirectory": "/Users/puhahasu/Documents/Codex/2026-10-08/new-chat-2/outputs/복구된_덕수궁_문안",
+      "files": [
+        {
+          "path": "나머지_5곳_검토초안.md",
+          "bytes": 6896,
+          "sha256": "7d12ef2b3536a75053f599d842458ad92be07f8a8913d478bcb0059998bf9697"
+        },
+        {
+          "path": "문안_복구_목록.json",
+          "bytes": 2404,
+          "sha256": "23e121d394105bc23c7fc59438c6367d27894e38eb8d1ae5c5c27ef6b88e328e"
+        },
+        {
+          "path": "즉조당_중명전_석조전_검토초안.md",
+          "bytes": 6282,
+          "sha256": "96f2bf59a4cb9c2326fecb3e4d2991c1b24d1b8e9bf127a7b258b66ddf5b0824"
+        }
+      ],
+      "fileCount": 3,
+      "totalBytes": 15582
+    }
+  },
+  "frozenManifestVerification": {
+    "allMatch": true,
+    "checks": [
+      {
+        "file": "deoksugung/header-concepts.html",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/index.html",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/mobile-preview.html",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/style.css",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/content.js",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/app.js",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/assets/IMG_6817.jpeg",
+        "matches": true
+      },
+      {
+        "file": "deoksugung/assets/IMG_6822.jpeg",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/index.html",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/reading-mobile-preview.html",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/reading-preview.html",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/mobile-preview.html",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/style.css",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/myeongjeongjeon-mobile-preview.html",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/content.js",
+        "matches": true
+      },
+      {
+        "file": "changgyeonggung/app.js",
+        "matches": true
+      }
+    ]
+  }
+}
