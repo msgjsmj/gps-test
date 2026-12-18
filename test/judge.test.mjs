@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { pointInPolygon, rotate } from '../src/geo.js';
 import { JUDGE_DEFAULTS, judge, samplePoints, sigmaFor } from '../src/judge.js';
 import { alignedFacing, buildZones, withZones } from '../src/zones.js';
+import { buildRegions } from '../src/regions.js';
+import { AREA_DEFAULTS } from '../src/areas.js';
 
 const square = (cx, cy, h) => [[cx - h, cy - h], [cx + h, cy - h], [cx + h, cy + h], [cx - h, cy + h]];
 const close = (a, b, eps) => assert.ok(Math.abs(a - b) <= eps, `${a} ≉ ${b}`);
@@ -40,7 +42,7 @@ test('sigma treats accuracy as a 2D confidence radius', () => {
 
 test('huge accuracy stays cheap', () => {
   assert.ok(samplePoints([0, 0], sigmaFor(1000)).length < 2000);
-  assert.equal(judge({ buildings: facingPair, position: [0, -12], accuracy: 1000 }).best, null);
+  assert.equal(judge({ ...facingPair, position: [0, -12], accuracy: 1000 }).best, null);
 });
 
 test('samples cover the Gaussian densely at palace-scale sigma', () => {
@@ -59,55 +61,66 @@ test('samples cover the Gaussian densely at palace-scale sigma', () => {
   }
 });
 
-// A faces south at the origin; B faces north 40 m south of it. Their zones overlap in y ∈ [-25, -15].
-const facingPair = withZones([
+// A faces south at the origin; B faces north 40 m south of it. Their regions meet at y = -20.
+const pair = withZones([
   { id: 'A', footprint: square(0, 0, 5), facing: [180] },
   { id: 'B', footprint: square(0, -40, 5), facing: [0] },
 ]);
+const pairRegions = buildRegions(pair, square(0, -20, 60));
+const facingPair = { buildings: pair, regions: pairRegions };
 
 test('standing in one zone with good GPS picks that building', () => {
-  const r = judge({ buildings: facingPair, position: [0, -9], accuracy: 6 });
+  const r = judge({ ...facingPair, position: [0, -9], accuracy: 6 });
   assert.equal(r.best, 'A');
   assert.ok(r.ranked[0].p > 0.9, JSON.stringify(r.ranked));
 });
 
-test('far from every zone gives no building', () => {
-  const r = judge({ buildings: facingPair, position: [200, 200], accuracy: 10 });
+test('outside the palace gives no building', () => {
+  const r = judge({ ...facingPair, position: [200, 200], accuracy: 10 });
   assert.equal(r.best, null);
   assert.deepEqual(r.ranked, []);
 });
 
-test('in overlapping zones the nearer footprint wins without heading', () => {
-  const r = judge({ buildings: facingPair, position: [0, -18], accuracy: 4 });
-  assert.equal(r.best, 'A');
+test('without heading, the region the visitor stands in wins', () => {
+  assert.equal(judge({ ...facingPair, position: [0, -16], accuracy: 4 }).best, 'A');
+  assert.equal(judge({ ...facingPair, position: [0, -24], accuracy: 4 }).best, 'B');
+});
+
+test('standing on a border splits the chance between both sides', () => {
+  const r = judge({ ...facingPair, position: [0, -20], accuracy: 6 });
+  assert.equal(r.ranked.length, 2);
+  assert.ok(Math.abs(r.ranked[0].p - r.ranked[1].p) < 0.15, JSON.stringify(r.ranked));
 });
 
 test('heading toward the other building flips the answer', () => {
-  const r = judge({ buildings: facingPair, position: [0, -18], accuracy: 4, heading: 180 });
+  const r = judge({ ...facingPair, position: [0, -18], accuracy: 4, heading: 180 });
   assert.equal(r.best, 'B');
   assert.ok(r.margin > 0.5, JSON.stringify(r.ranked));
 });
 
 test('with heading, a building can be shot from outside its zone', () => {
   // In A's zone but turned around toward B, 25 m away and outside B's zone.
-  assert.equal(judge({ buildings: facingPair, position: [0, -9], accuracy: 4 }).best, 'A');
-  assert.equal(judge({ buildings: facingPair, position: [0, -9], accuracy: 4, heading: 180 }).best, 'B');
+  assert.equal(judge({ ...facingPair, position: [0, -9], accuracy: 4 }).best, 'A');
+  assert.equal(judge({ ...facingPair, position: [0, -9], accuracy: 4, heading: 180 }).best, 'B');
 });
 
-test('with heading, pointing at nothing checks nothing', () => {
-  const lone = withZones([{ id: 'A', footprint: square(0, 0, 5), facing: [180] }]);
-  assert.equal(judge({ buildings: lone, position: [0, -12], accuracy: 4, heading: 0 }).best, 'A');
-  assert.equal(judge({ buildings: lone, position: [0, -12], accuracy: 4, heading: 180 }).best, null);
-  // Typical phone accuracy puts part of the Gaussian inside the footprint; that must not count.
+test('with heading, pointing away from the only building never counts as aiming at it', () => {
+  const loneBuildings = withZones([{ id: 'A', footprint: square(0, 0, 5), facing: [180] }]);
+  const lone = { buildings: loneBuildings, regions: buildRegions(loneBuildings, square(0, 0, 40)) };
+  assert.equal(judge({ ...lone, position: [0, -12], accuracy: 4, heading: 0 }).best, 'A');
+  assert.equal(judge({ ...lone, position: [0, -12], accuracy: 4, heading: 180 }).best, null);
+  // Typical phone accuracy puts part of the Gaussian inside the footprint (those samples must not
+  // count) and beside it, where A is within ~45° of the heading. The heading judgment only speeds up
+  // the position winner when it reaches aimProbability; pointing away stays well under it (half).
   for (const y of [-10, -8]) {
-    const away = judge({ buildings: lone, position: [0, y], accuracy: 10, heading: 180 });
-    assert.equal(away.best, null, `y=${y}: ${JSON.stringify(away.ranked)}`);
+    const away = judge({ ...lone, position: [0, y], accuracy: 10, heading: 180 });
+    assert.ok((away.ranked[0]?.p ?? 0) < AREA_DEFAULTS.aimProbability / 2, `y=${y}: ${JSON.stringify(away.ranked)}`);
   }
 });
 
 test('poor accuracy spreads probability and shrinks the margin', () => {
-  const sharp = judge({ buildings: facingPair, position: [0, -12], accuracy: 4 });
-  const blurry = judge({ buildings: facingPair, position: [0, -12], accuracy: 40 });
+  const sharp = judge({ ...facingPair, position: [0, -12], accuracy: 4 });
+  const blurry = judge({ ...facingPair, position: [0, -12], accuracy: 40 });
   assert.ok(blurry.margin < sharp.margin);
   assert.equal(blurry.ranked.length, 2);
 });

@@ -7,7 +7,8 @@ import { createMapView } from './map-view.js';
 import { requestHeadingPermission, watchHeading, watchPosition } from './sensors.js';
 import { exportPayload, isRealPlacement, statsByTest, testContext } from './stats.js';
 import { clearAll, loadSetting, loadVisits, requestPersistence, saveSetting, saveVisit } from './store.js';
-import { ZONE_DEFAULTS, withZones } from './zones.js';
+import { withZones } from './zones.js';
+import { REGION_DEFAULTS, buildRegions } from './regions.js';
 import { createStorySheet } from './story-sheet.js';
 import { languageCopy, locationCopy } from './copy.js';
 
@@ -28,6 +29,7 @@ const state = {
   mapDetails: null,
   areaHash: '',
   buildings: [],
+  regions: null, // which building's ground each point is (src/regions.js)
   buildingGuide: {},
   englishGuide: {},
   palaceStory: null, // { ko, en }: { title, summary, paragraphs }
@@ -106,9 +108,11 @@ function selectBuilding(id, point) {
   refresh();
 }
 
-// Preview mode can place a simulated visitor at the building's normal viewing spot.
+// Preview mode can place a simulated visitor at the building's normal viewing spot: the middle of
+// a viewing zone on its own ground (대한문's street-side zone is outside the palace).
 function stepInto(id) {
-  state.sim.point = centroid(state.buildings.find((b) => b.id === id).zones[0]);
+  const spots = state.buildings.find((b) => b.id === id).zones.map(centroid);
+  state.sim.point = spots.find((p) => state.regions.ownerAt(p) === id);
   refresh();
 }
 
@@ -234,7 +238,7 @@ function cached(slot, key, compute) {
 }
 
 function judgeBoth(obs, { preview = false } = {}) {
-  const input = { buildings: state.buildings, position: obs.point, accuracy: obs.fix.accuracy };
+  const input = { buildings: state.buildings, regions: state.regions, position: obs.point, accuracy: obs.fix.accuracy };
   const posKey = `${obs.point.map((v) => v.toFixed(1))}|${obs.fix.accuracy.toFixed(1)}`;
   const position = preview ? cached('position', posKey, () => judge(input)) : judge(input);
   let heading = null;
@@ -506,7 +510,7 @@ function openBuilding(key, obs, p, aimed) {
     area: { id: state.area.id, hash: state.areaHash },
     paramsVersion: PARAMS_VERSION,
     params: structuredClone(JUDGE_DEFAULTS),
-    zoneParams: structuredClone(ZONE_DEFAULTS),
+    regionParams: structuredClone(REGION_DEFAULTS),
     areaParams: structuredClone(AREA_DEFAULTS),
     judgments: { position: summarize(j.position), heading: summarize(j.heading) },
     used: 'position', // which judgment picked the building
@@ -1008,6 +1012,7 @@ async function start() {
   state.mapDetails = mapDetails;
   state.areaHash = hashText(JSON.stringify(area.buildings));
   state.buildings = withZones(area.buildings);
+  state.regions = buildRegions(area.buildings, area.boundary);
   state.buildingGuide = buildingGuide;
   state.englishGuide = englishGuide;
   state.palaceStory = palaceStory;
