@@ -935,6 +935,9 @@ function bindControls() {
     stopPlacing();
     $('#settings').showModal();
   });
+  for (const button of document.querySelectorAll('#open-support, [data-open-support]')) {
+    button.addEventListener('click', () => $('#support').showModal());
+  }
   $('#progress').addEventListener('click', () => {
     $('#settings').close();
     renderRecords();
