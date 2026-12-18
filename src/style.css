@@ -42,28 +42,8 @@ button:disabled { opacity: .45; cursor: default; }
   z-index: 1100;
 }
 .brand { color: var(--brand); font-size: 19px; font-weight: 750; line-height: 1.25; letter-spacing: -.035em; }
-.support-btn {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding: 0 10px;
-  border: 1px solid var(--brand);
-  border-radius: 9px;
-  background: #eaf2ff;
-  color: var(--brand);
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.support-tiers { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.support-tiers li { display: grid; grid-template-columns: 2.4em 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
-.support-tiers li > span:first-child { font-size: 20px; text-align: center; }
-.support-tiers li > span:last-child { color: var(--body); font-size: 14px; white-space: nowrap; }
-.support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
-.language { position: relative; }
-.language > summary {
+/* Same look as the language picker it sits in front of. */
+.support-btn, .language > summary {
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -71,11 +51,20 @@ button:disabled { opacity: .45; cursor: default; }
   padding: 0 9px;
   border: 1px solid var(--line);
   border-radius: 9px;
+  background: var(--paper);
+  color: inherit;
   font-size: 13px;
   font-weight: 650;
   white-space: nowrap;
-  list-style: none;
 }
+.support-btn { gap: 4px; margin-left: auto; }
+.support-tiers { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.support-tiers li { display: grid; grid-template-columns: 2.4em 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.support-tiers li > span:first-child { font-size: 20px; text-align: center; }
+.support-tiers li > span:last-child { color: var(--body); font-size: 14px; white-space: nowrap; }
+.support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
+.language { position: relative; }
+.language > summary { list-style: none; }
 .language > summary::-webkit-details-marker { display: none; }
 .language > summary::after {
   content: '';
