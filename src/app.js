@@ -702,7 +702,10 @@ function showGuide(id, { expanded = false, addHistory = true, compactGuide = fal
 
 function leaveGuide() {
   if (guideSheet.stage() === 'expanded' && history.state?.guide) history.back();
-  else closeGuide();
+  else {
+    closeGuide();
+    restStory();
+  }
 }
 
 function closeGuide() {
@@ -712,12 +715,12 @@ function closeGuide() {
   rearm();
   guideSheet.close();
   refresh();
-  restStory();
 }
 
 // With nothing else at the bottom of the map (no location prompt, building, guide or notice),
 // the palace story rests there. Called on each return to that state, so its × still hides it
-// until the visitor next comes back.
+// until the visitor next comes back. Called by the actions that end there, not by closeGuide:
+// closing a guide to select another building passes through an empty bottom for a moment.
 function restStory() {
   const idle = state.palaceStory && !locationEntry && !activeGuide && !selectedBuilding && !state.placing &&
     $('#map-sheet').hidden && storySheet.stage() === 'closed';
@@ -906,6 +909,7 @@ function bindControls() {
       showGuide(event.state.guide, { expanded: true, addHistory: false, compactGuide: event.state.compactGuide });
     } else if (activeGuide) {
       closeGuide();
+      restStory();
     }
     if (event.state?.story && !$('#map').inert) showStory({ addHistory: false });
   });
