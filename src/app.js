@@ -22,7 +22,7 @@ const copy = () => languageCopy[language];
 
 // Readings older than this are treated as missing rather than silently reused.
 const MAX_FIX_AGE = 30_000;
-const START_ZOOM_IN = 1.55; // the map grows this much past the start screen
+const START_ZOOM_IN = 1.74; // the map grows this much past the start screen (zoom +0.8, on the 0.05 zoomSnap)
 const MAX_HEADING_AGE = 3_000;
 
 const state = {
