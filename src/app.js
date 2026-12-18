@@ -50,6 +50,8 @@ const rearm = () => (dwell = createDwell(AREA_DEFAULTS.dwellMs));
 
 let selectedBuilding = null;
 let activeGuide = null;
+let here = null; // the building the visitor is located at, by the latest judgment, whatever is on screen
+let guideFrom = null; // where the visitor was when the shown guide opened: walking on from there switches it
 let returnToCompactGuide = false;
 let locationEntry = null;
 const storySheet = createStorySheet($('#palace-story'), {
@@ -73,7 +75,7 @@ const guideSheet = createStorySheet($('#card'), {
     history.back();
   },
   onDismiss: leaveGuide,
-  labels: () => ({ readMore: copy().readMore, collapse: copy().collapseGuide, close: copy().closeToMap }),
+  labels: () => ({ readMore: copy().readMore, collapse: copy().collapseGuide, close: copy().collapseGuide }),
 });
 
 const view = createMapView($('#map'), {
@@ -324,11 +326,12 @@ function refresh() {
     else if (obs) leaveLocationEntry();
   }
   if (locationEntry === 'failed' && obs?.fix.accuracy <= POOR_ACCURACY) leaveLocationEntry();
-  const usable = obs && !activeGuide && !state.placing && !document.hidden && !$('#map').inert &&
-    !document.querySelector('dialog[open]:not([data-stage="compact"])') &&
-    obs.fix.accuracy <= POOR_ACCURACY && !farFromLayout(obs);
-  const { current, p, aimed } = usable ? locateBuilding(judgeBoth(obs, { preview: true })) : { current: null, p: 0, aimed: false };
-  const ready = dwell.update(current, Date.now(), aimed ? AREA_DEFAULTS.aimedSpeedup : 1);
+  const judged = obs && !state.placing && obs.fix.accuracy <= POOR_ACCURACY && !farFromLayout(obs);
+  const { current, p, aimed } = judged ? locateBuilding(judgeBoth(obs, { preview: true })) : { current: null, p: 0, aimed: false };
+  here = current;
+  // A compact panel (story or guide) leaves the map in view, so the dwell keeps running under it.
+  const watching = !document.hidden && !$('#map').inert && !document.querySelector('dialog[open]:not([data-stage="compact"])');
+  const ready = dwell.update(watching ? current : null, Date.now(), aimed ? AREA_DEFAULTS.aimedSpeedup : 1);
   const opened = openedKeys();
   view.setVisited(opened);
   view.setPosition(obs && { point: obs.point, accuracy: obs.fix.accuracy });
@@ -336,6 +339,10 @@ function refresh() {
   view.setOrientation({ available: !!heading, headingUp: state.headingUp, bearing: heading?.value });
   renderMapSheet(obs);
   if (ready && !opened.has(ready)) openBuilding(ready, obs, p, aimed);
+  // Near a building already opened, its guide takes the bottom: over the resting story, or over another
+  // guide once the visitor has walked on from where that guide opened (not over one they tapped to read).
+  else if (ready && !activeGuide && !selectedBuilding && !locationEntry) showGuide(ready);
+  else if (ready && activeGuide && ready !== activeGuide && ready !== guideFrom) showGuide(ready);
 }
 
 // Sensor events arrive many times a second; redraw at most ~5 times a second.
@@ -472,6 +479,7 @@ function showLocationEntry(stage) {
   $('#location-entry-title').textContent = title;
   $('#location-entry-message').textContent = message;
   $('#location-entry-intro').hidden = stage !== 'intro';
+  $('#location-entry-map-only').hidden = stage !== 'failed' && stage !== 'denied'; // a way on without location
   $('#location-entry-action').hidden = !action;
   if (action) $('#location-entry-action').textContent = action;
   renderMapSheet(observe());
@@ -701,6 +709,7 @@ function showGuide(id, { expanded = false, addHistory = true, compactGuide = fal
   if (storySheet.stage() === 'compact') storySheet.close();
   if (activeGuide !== id) renderGuide(id);
   activeGuide = id;
+  guideFrom = here;
   selectedBuilding = id;
   view.select(id);
   rearm();
@@ -714,11 +723,15 @@ function showGuide(id, { expanded = false, addHistory = true, compactGuide = fal
   renderMapSheet(observe());
 }
 
+// A guide, like the story, never closes by hand: × (shown only when expanded), Escape and back fold
+// it to compact. Another building replaces it; tapping empty map hands the bottom back to the story.
 function leaveGuide() {
-  if (guideSheet.stage() === 'expanded' && history.state?.guide) history.back();
-  else {
-    closeGuide();
-    restStory();
+  if (guideSheet.stage() !== 'expanded') return;
+  if (history.state?.guide) {
+    returnToCompactGuide = true;
+    history.back();
+  } else {
+    guideSheet.compact();
   }
 }
 
@@ -873,7 +886,10 @@ function bindControls() {
       picker.querySelector('summary').focus();
     }
   });
-  $('#location-entry-action').addEventListener('click', requestLocation);
+  $('#location-entry-action').addEventListener('click', () => {
+    if (preview && locationEntry === 'intro') leaveLocationEntry(); // simulation: the map tap is the position
+    else requestLocation();
+  });
   $('#location-entry-map-only').addEventListener('click', () => {
     setMode(preview ? 'sim' : 'map');
     leaveLocationEntry();
@@ -898,9 +914,8 @@ function bindControls() {
       guideSheet.compact();
     } else if (event.state?.guide && !$('#map').inert && openedKeys().has(event.state.guide)) {
       showGuide(event.state.guide, { expanded: true, addHistory: false, compactGuide: event.state.compactGuide });
-    } else if (activeGuide) {
-      closeGuide();
-      restStory();
+    } else if (activeGuide && guideSheet.stage() === 'expanded') {
+      guideSheet.compact();
     }
     if (event.state?.story && !$('#map').inert) showStory({ addHistory: false });
   });

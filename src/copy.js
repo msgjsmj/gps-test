@@ -13,7 +13,7 @@ export const languageCopy = {
     noFix: '위치를 확인하는 중이에요. 잠시 뒤 다시 눌러 주세요.',
     tryHere: '이 건물 앞에 가상으로 이동', loadError: '안내를 불러오지 못했어요. 새로고침해 주세요.',
     storyTitle: '덕수궁 이야기', closeSelection: '건물 선택 닫기', heritageCredit: '궁능유적본부',
-    readMore: '자세히 보기', collapseGuide: '건물 안내 줄이기', collapseStory: '덕수궁 이야기 줄이기', closeToMap: '닫고 지도 보기',
+    readMore: '자세히 보기', collapseGuide: '건물 안내 줄이기', collapseStory: '덕수궁 이야기 줄이기',
   },
   en: {
     brand: 'Deoksugung Easy Guide', map: 'Deoksugung Palace map', locate: 'My location', headingUp: 'Turn the map to the way I face',
@@ -27,20 +27,20 @@ export const languageCopy = {
     tryHere: 'Try walking up to this building', loadError: 'The guide could not load. Please refresh.',
     storyTitle: 'The Story of Deoksugung', closeSelection: 'Close building selection',
     heritageCredit: 'Royal Palaces and Tombs Center',
-    readMore: 'Read more', collapseGuide: 'Collapse building guide', collapseStory: 'Collapse the story', closeToMap: 'Close and return to map',
+    readMore: 'Read more', collapseGuide: 'Collapse building guide', collapseStory: 'Collapse the story',
   },
 };
 
 // The location prompt: [title, message, button] per stage.
 export const locationCopy = {
   ko: {
-    intro: ['발길 가는 대로 둘러보세요', '가까이 있는 건물의 이야기를 보여드리기 위해 현재 위치가 필요해요.', '현재 위치 사용하기'],
+    intro: ['발길 가는 대로 둘러보세요', '가까이 있는 건물의 이야기를 보여드리기 위해 현재 위치가 필요해요.', '시작하기'],
     pending: ['현재 위치를 확인하고 있어요', '잠시만 기다려 주세요.'],
     failed: ['현재 위치를 찾지 못했어요', '하늘이 트인 곳에서 다시 시도해 보세요.', '위치 다시 확인하기'],
     denied: ['위치 사용이 꺼져 있어요', '브라우저의 사이트 설정에서 위치를 허용한 뒤 다시 시도해 주세요.', '위치 다시 확인하기'],
   },
   en: {
-    intro: ['Explore at your own pace', 'Use your current location to see stories about nearby buildings.', 'Use my location'],
+    intro: ['Explore at your own pace', 'Use your current location to see stories about nearby buildings.', 'Start'],
     pending: ['Finding your location', 'This may take a moment.'],
     failed: ['We couldn’t find your location', 'Try again somewhere with a clearer view of the sky.', 'Try again'],
     denied: ['Location access is off', 'Allow location access in your browser’s site settings, then try again.', 'Try again'],
