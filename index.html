@@ -15,6 +15,7 @@
 <body>
   <header class="bar" inert>
     <span class="brand" data-copy="brand">덕수궁 쉬운 안내</span>
+    <button id="open-support" class="support-btn" type="button"><span aria-hidden="true">☕</span><span data-copy="supportButton">후원</span></button>
     <div class="language-slot"></div>
     <button id="open-settings" class="icon-btn preview-only" type="button" aria-label="Preview settings" hidden><span aria-hidden="true"></span></button>
   </header>
@@ -82,6 +83,21 @@
     </form>
   </dialog>
 
+  <dialog id="support" aria-labelledby="support-title">
+    <form method="dialog">
+      <h2 id="support-title" data-copy="supportTitle">커피 한 잔 사 주실래요?</h2>
+      <p data-copy="supportBody">덕수궁 쉬운 안내는 무료로 운영돼요. 둘러보는 데 도움이 되셨다면, 작은 응원이 안내를 이어 가는 힘이 돼요.</p>
+      <ul class="support-tiers">
+        <li><span aria-hidden="true">☕</span><b data-copy="tierCoffee">커피 한 잔</b><span data-copy="tierCoffeePrice">하트 1개, 3,000원</span></li>
+        <li><span aria-hidden="true">🥯</span><b data-copy="tierBagel">커피와 베이글</b><span data-copy="tierBagelPrice">하트 3개, 9,000원</span></li>
+        <li><span aria-hidden="true">🍱</span><b data-copy="tierMeal">든든한 한 끼</b><span data-copy="tierMealPrice">하트 6개, 18,000원</span></li>
+      </ul>
+      <p class="sub" data-copy="supportHow">다음 화면(크티)에서 하트 개수를 골라 주세요.</p>
+      <a class="primary support-go" href="https://ctee.kr/place/markseo/donation" target="_blank" rel="noopener" data-copy="supportAction">크티에서 응원하기</a>
+      <button class="secondary" value="close" data-copy="supportLater">다음에 할게요</button>
+    </form>
+  </dialog>
+
   <dialog id="records">
     <form method="dialog">
       <h2>방문 기록</h2>
@@ -113,8 +129,8 @@
       <p id="palace-summary" class="card-summary"></p>
       <div id="palace-body" class="card-body"></div>
       <p class="story-support">
-        <span data-copy="supportNote">안내가 도움이 되셨나요? 3,000원, 9,000원, 18,000원으로 응원할 수 있어요.</span>
-        <a href="https://ctee.kr/place/markseo/donation" target="_blank" rel="noopener" data-copy="supportAction">응원하기</a>
+        <span data-copy="supportNote">즐겁게 둘러보셨나요? 커피 한 잔으로 응원해 주세요.</span>
+        <button class="primary" type="button" data-open-support data-copy="supportOpen">응원하기</button>
       </p>
     </article>
     <button id="story-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span></span></button>
