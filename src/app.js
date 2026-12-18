@@ -22,7 +22,7 @@ const copy = () => languageCopy[language];
 
 // Readings older than this are treated as missing rather than silently reused.
 const MAX_FIX_AGE = 30_000;
-const START_ZOOM_IN = 1.5; // the map grows about this much past the start screen (Leaflet snaps to 0.25 zoom steps)
+const START_ZOOM_IN = 1.55; // the map grows this much past the start screen
 const MAX_HEADING_AGE = 3_000;
 
 const state = {
@@ -87,6 +87,11 @@ const view = createMapView($('#map'), {
     if (obs) return view.panTo(obs.point, undefined, storySheet.inset() + guideSheet.inset());
     if (state.mode === 'gps') requestLocation();
     else showLocationEntry('intro');
+  },
+  // The visitor looked around by hand and let go: back to the home zoom, on them if located.
+  onIdle() {
+    if (locationEntry || state.placing) return;
+    view.goHome(observe()?.point, storySheet.inset() + guideSheet.inset());
   },
   onTurn() {
     state.headingUp = !state.headingUp;
@@ -489,7 +494,7 @@ function showLocationEntry(stage) {
 // Every way past the start screen lands here; the map then zooms in from the whole-palace view.
 function leaveLocationEntry() {
   showLocationEntry(null);
-  view.zoomIn(START_ZOOM_IN, observe()?.point);
+  view.startHome(START_ZOOM_IN, observe()?.point);
   restStory();
 }
 

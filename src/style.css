@@ -65,6 +65,7 @@ button:disabled { opacity: .45; cursor: default; }
 .support-tiers li > span:first-child { font-size: 20px; text-align: center; }
 .support-tiers li > span:last-child { color: var(--body); font-size: 14px; white-space: nowrap; }
 .support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
+#support .support-go { min-height: 56px; } /* both links the same height; outranks .secondary's 48px */
 #support h2 { text-wrap: balance; word-break: keep-all; }
 .language { position: relative; }
 .language > summary { list-style: none; }
