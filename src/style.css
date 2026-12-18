@@ -63,6 +63,9 @@ button:disabled { opacity: .45; cursor: default; }
 .support-tiers li > span:first-child { font-size: 20px; text-align: center; }
 .support-tiers li > span:last-child { color: var(--body); font-size: 14px; white-space: nowrap; }
 .support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
+#support form { position: relative; }
+#support h2 { margin-right: 40px; }
+.dialog-close { position: absolute; top: 12px; right: 8px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #465e58; font-size: 25px; }
 .language { position: relative; }
 .language > summary { list-style: none; }
 /* Narrow phones: the picker shows only its flag, so the support button keeps its full label. */
