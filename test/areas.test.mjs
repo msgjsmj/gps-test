@@ -52,11 +52,39 @@ test('aiming runs the clock faster, from the moment it starts', () => {
   assert.equal(mixed.update('A', 2000, 1), 'A'); // 1000 + 2 × 1000 = 3000
 });
 
-test('the position winner stays individual and heading only speeds that same building', () => {
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+
+test('without a heading, position alone picks the building', () => {
   const position = { ranked: [{ id: 'seogeodang', p: 0.42 }, { id: 'jeukjodang', p: 0.36 }] };
-  const other = { ranked: [{ id: 'jeukjodang', p: 0.72 }] };
-  const same = { ranked: [{ id: 'seogeodang', p: 0.52 }] };
-  assert.deepEqual(locateBuilding({ position, heading: other }), { current: 'seogeodang', p: 0.42, aimed: false });
-  assert.deepEqual(locateBuilding({ position, heading: same }), { current: 'seogeodang', p: 0.42, aimed: true });
-  assert.deepEqual(locateBuilding({ position: { ranked: [{ id: 'seogeodang', p: 0.29 }] }, heading: same }), { current: null, p: 0.29, aimed: false });
+  assert.deepEqual(locateBuilding({ position, heading: null }), { current: 'seogeodang', p: 0.42, aimed: false });
+  assert.deepEqual(locateBuilding({ position: { ranked: [{ id: 'seogeodang', p: 0.29 }] }, heading: null }), { current: null, p: 0.29, aimed: false });
+});
+
+test('the heading reorders buildings that position leaves close', () => {
+  const position = { ranked: [{ id: 'seogeodang', p: 0.42 }, { id: 'jeukjodang', p: 0.36 }] };
+  const got = locateBuilding({ position, heading: { ranked: [{ id: 'jeukjodang', p: 0.72 }] } });
+  assert.equal(got.current, 'jeukjodang');
+  assert.equal(got.aimed, true);
+  // 0.36 x (0.25 + 0.72) against 0.42 x 0.25, renormalized, keeping position's 0.78 in the palace
+  near(got.p, 0.78 * (0.36 * 0.97) / (0.36 * 0.97 + 0.42 * 0.25));
+});
+
+test('a heading agreeing with the position lead keeps it and marks it aimed', () => {
+  const position = { ranked: [{ id: 'seogeodang', p: 0.42 }, { id: 'jeukjodang', p: 0.36 }] };
+  const got = locateBuilding({ position, heading: { ranked: [{ id: 'seogeodang', p: 0.52 }] } });
+  assert.equal(got.current, 'seogeodang');
+  assert.equal(got.aimed, true);
+});
+
+test('the heading cannot pick a building position gives no chance', () => {
+  const position = { ranked: [{ id: 'seogeodang', p: 0.6 }] };
+  const got = locateBuilding({ position, heading: { ranked: [{ id: 'jeukjodang', p: 0.95 }] } });
+  assert.equal(got.current, 'seogeodang');
+  assert.equal(got.aimed, false);
+});
+
+test('a wrong compass cannot overturn a position lead of five times or more', () => {
+  const position = { ranked: [{ id: 'seogeodang', p: 0.6 }, { id: 'jeukjodang', p: 0.12 }] };
+  const got = locateBuilding({ position, heading: { ranked: [{ id: 'jeukjodang', p: 1 }] } });
+  assert.equal(got.current, 'seogeodang');
 });

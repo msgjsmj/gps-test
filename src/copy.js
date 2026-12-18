@@ -3,10 +3,10 @@
 
 export const languageCopy = {
   ko: {
-    brand: '덕수궁 쉬운 안내', map: '덕수궁 지도', locate: '내 위치',
+    brand: '덕수궁 쉬운 안내', map: '덕수궁 지도', locate: '내 위치', headingUp: '내가 보는 방향을 지도 위쪽으로',
     locationIntro: '건물에 가까워지면 이야기가 화면에 나타나요. 한 번 열린 이야기는 지도에서 다시 눌러 읽을 수 있어요.',
     mapOnly: '지도만 보기',
-    museum: '국립현대미술관 덕수궁', storyEntry: '덕수궁 이야기', settings: '체험 설정',
+    museum: '국립현대미술관 덕수궁', settings: '체험 설정',
     language: '🇰🇷 한국어', nearby: '가까이 가면 사진과 설명을 볼 수 있어요.',
     photo: '사진', loadingPhoto: '사진을 불러오는 중이에요.', noPhoto: '사진을 불러오지 못했어요.', retryPhoto: '사진 다시 불러오기',
     denied: '위치를 허용하면 내 위치와 가까운 건물 안내를 볼 수 있어요.',
@@ -16,7 +16,7 @@ export const languageCopy = {
     readMore: '자세히 보기', collapseGuide: '건물 안내 줄이기', collapseStory: '덕수궁 이야기 줄이기', closeToMap: '닫고 지도 보기',
   },
   en: {
-    brand: 'Deoksugung Easy Guide', map: 'Deoksugung Palace map', locate: 'My location',
+    brand: 'Deoksugung Easy Guide', map: 'Deoksugung Palace map', locate: 'My location', headingUp: 'Turn the map to the way I face',
     locationIntro: 'A story appears when you get close to a building. You can tap it on the map to read it again.',
     mapOnly: 'View map only',
     museum: 'MMCA Deoksugung', settings: 'Preview settings',
@@ -25,7 +25,7 @@ export const languageCopy = {
     denied: 'Allow location access to see where you are and get guides to nearby buildings.',
     noFix: 'Finding your location. Try again in a moment.',
     tryHere: 'Try walking up to this building', loadError: 'The guide could not load. Please refresh.',
-    storyEntry: 'Story of Deoksugung', storyTitle: 'The Story of Deoksugung', closeSelection: 'Close building selection',
+    storyTitle: 'The Story of Deoksugung', closeSelection: 'Close building selection',
     heritageCredit: 'Royal Palaces and Tombs Center',
     readMore: 'Read more', collapseGuide: 'Collapse building guide', collapseStory: 'Collapse the story', closeToMap: 'Close and return to map',
   },
