@@ -95,7 +95,7 @@
   </dialog>
 
   <dialog id="card" class="card" data-stage="closed" aria-labelledby="card-name">
-    <button id="card-close" class="building-panel-close" type="button" data-sheet-close aria-label="닫고 지도 보기">×</button>
+    <button id="card-close" class="building-panel-close" type="button" data-sheet-close>×</button>
     <article id="card-guide" data-sheet-content>
       <h1 id="card-name" tabindex="-1" data-sheet-title></h1>
       <div id="card-photo"></div>
@@ -103,27 +103,33 @@
       <div id="card-body" class="card-body"></div>
       <footer id="card-photo-credit" class="card-credits" hidden></footer>
     </article>
-    <button id="card-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span>자세히 보기</span></button>
+    <button id="card-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span></span></button>
   </dialog>
-  <dialog id="palace-story" data-stage="closed" aria-labelledby="palace-story-title" lang="ko">
+  <dialog id="palace-story" data-stage="closed" aria-labelledby="palace-story-title">
     <header class="story-header">
-      <h1 id="palace-story-title" tabindex="-1" data-sheet-title>덕수궁 이야기</h1>
+      <h1 id="palace-story-title" tabindex="-1" data-sheet-title></h1>
     </header>
-    <button id="story-back" class="building-panel-close" type="button" data-sheet-close aria-label="닫고 지도 보기">×</button>
+    <button id="story-back" class="building-panel-close" type="button" data-sheet-close>×</button>
     <article class="story-content" data-sheet-content>
-      <p id="palace-summary" class="card-summary">덕수궁은 임진왜란으로 궁궐을 잃은 선조가 임시로 머문 곳이자, 약 300년 뒤 고종이 대한제국의 황궁으로 삼은 곳이에요.</p>
-      <div class="card-body">
-        <p>덕수궁 자리에는 원래 성종의 형인 월산대군과 그 후손이 살았어요. 1592년 임진왜란으로 한양의 궁궐들이 불타자, 이듬해 돌아온 선조는 이 일대의 집들을 임시 궁궐로 삼았어요.</p>
-        <p>그로부터 18년 뒤인 1611년, 광해군 때 이 궁은 경운궁이라는 이름을 얻었어요. 이후 광해군이 복구된 창덕궁으로 거처를 옮기면서, 경운궁은 필요할 때 쓰는 별궁으로 남았어요.</p>
-        <p>선조가 이곳에 머문 지 약 300년 뒤인 1897년, 고종은 대한제국을 세우고 경운궁을 황궁으로 삼았어요. 궁을 넓히고 서양식 건물도 지었어요. 지금 덕수궁에서 전통 궁궐 건물과 서양식 건물을 함께 볼 수 있는 이유예요.</p>
-        <p>대한제국을 세운 지 10년 뒤인 1907년, 고종은 일본의 압력으로 황제 자리에서 물러났어요. 그해 경운궁은 덕수궁으로 이름이 바뀌었어요. 고종은 그 뒤에도 이곳에 살다가 1919년 덕수궁 함녕전에서 세상을 떠났어요.</p>
-      </div>
+      <p id="palace-summary" class="card-summary"></p>
+      <div id="palace-body" class="card-body"></div>
     </article>
-    <button id="story-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span>자세히 보기</span></button>
+    <button id="story-grip" class="sheet-grip" type="button" data-sheet-grip aria-expanded="false"><span></span></button>
   </dialog>
   <script>
     // Plain script: shows a recovery message even when the app's modules fail to load.
     (function () {
+      // The one place the page's language is decided (app.js reads <html lang>): the visitor's saved
+      // choice, else the browser's language. These notes must show even when the modules fail.
+      var language;
+      try { language = JSON.parse(localStorage.getItem('gps-test:language')); } catch (e) {}
+      if (language !== 'ko' && language !== 'en') language = /^ko\b/.test(navigator.language || '') ? 'ko' : 'en';
+      document.documentElement.lang = language;
+      var notes = {
+        ko: { loading: '지도를 불러오는 중이에요.', updating: '새 버전을 받는 중이에요…', slow: '지도가 늦게 열리고 있어요. 계속 안 되면 새로고침해 주세요.' },
+        en: { loading: 'Loading the map…', updating: 'Getting the latest version…', slow: 'The map is taking a while. If it doesn’t open, please refresh.' },
+      }[language];
+      document.getElementById('start-note').textContent = notes.loading;
       var HEALED_AT = 'gps-test:healedAt';
       // GitHub Pages lets a browser cache each file for 10 minutes, so right after a deploy a phone can
       // run new files mixed with stale ones, which breaks start-up — and a normal reload keeps the stale
@@ -140,7 +146,7 @@
         var urls = [location.href].concat(performance.getEntriesByType('resource')
           .map(function (r) { return r.name; })
           .filter(function (u) { return u.indexOf(own) === 0; }));
-        document.getElementById('start-note').textContent = '새 버전을 받는 중이에요…';
+        document.getElementById('start-note').textContent = notes.updating;
         Promise.all(urls.map(function (u) { return fetch(u, { cache: 'reload' }).catch(function () {}); }))
           .then(function () { location.reload(); });
         return true;
@@ -165,7 +171,7 @@
         clearInterval(watch);
         if (loaded && window.gpsTestSelfHeal()) return; // everything loaded, yet stuck
         if (note.dataset.error) return;
-        note.textContent = '지도가 늦게 열리고 있어요. 계속 안 되면 새로고침해 주세요.';
+        note.textContent = notes.slow;
       }, 500);
     })();
   </script>

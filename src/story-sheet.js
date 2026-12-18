@@ -1,6 +1,6 @@
 // The same text panel can rest over the map or take over the screen for reading.
 export function createStorySheet(element, {
-  onExpand, onCollapse, onDismiss, expandOnContentTap = false, building = false, label = (text) => text,
+  onExpand, onCollapse, onDismiss, labels, expandOnContentTap = false, building = false,
 }) {
   const grip = element.querySelector('[data-sheet-grip]');
   const gripText = grip.querySelector('span');
@@ -20,12 +20,12 @@ export function createStorySheet(element, {
 
   function updateLabels() {
     const expanded = stage() === 'expanded';
-    const subject = building ? '건물 안내' : '덕수궁 이야기';
-    gripText.textContent = label('자세히 보기');
+    const text = labels(); // { readMore, collapse, close } in the current language
+    gripText.textContent = text.readMore;
     grip.setAttribute('aria-expanded', String(expanded));
-    if (expanded) grip.setAttribute('aria-label', label(`${subject} 줄이기`));
+    if (expanded) grip.setAttribute('aria-label', text.collapse);
     else grip.removeAttribute('aria-label');
-    closeButton.setAttribute('aria-label', label('닫고 지도 보기'));
+    closeButton.setAttribute('aria-label', text.close);
   }
 
   function display(next, { hideGrip = false } = {}) {
