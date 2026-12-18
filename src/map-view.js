@@ -81,8 +81,10 @@ function labelLeader(edge, label, center) {
   return [from, closest(label, from)];
 }
 
-export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTurn }) {
-  const map = L.map(el, { crs, zoomControl: false, minZoom: 14, maxZoom: 21, zoomSnap: 0.25 });
+const IDLE_RETURN_MS = 4000; // after the visitor stops moving the map by hand, it goes back to its home view
+
+export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTurn, onIdle }) {
+  const map = L.map(el, { crs, zoomControl: false, minZoom: 14, maxZoom: 21, zoomSnap: 0.05 });
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors');
   const heritageCredit = (name) => `<a href="https://royal.khs.go.kr/ROYAL/contents/R701000000.do?schGroupCode=dsg">${name}</a>`;
@@ -131,6 +133,7 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
   });
   const dot = L.circleMarker([0, 0], { pane: 'visitorPosition', radius: 7, color: '#fff', weight: 2, fillColor: blue, fillOpacity: 1, interactive: false });
   let placement, boundary, buildings = new Map(), selected = null, fix = null;
+  let home = null; // { zoom, center } the view the map returns to after the visitor looks around
   let facing = null; // true bearing the visitor faces while the compass is fresh, else null
   let turn = 0; // degrees the ground is turned before the camera: 0 north-up, turnFor(heading) heading-up
   let target = 0; // the turn the map eases toward
@@ -146,6 +149,19 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
   map.on('click', (event) => onMapClick(local(event.latlng)));
   map.on('movestart', () => { moving = true; });
   map.on('moveend', () => { moving = false; });
+
+  // A hand-made move (drag, pinch, wheel) starts a quiet timer once the hand is off the map and the
+  // map has stopped; any new touch restarts it. Moves the app makes itself never arm it.
+  let touching = false, handMoved = false, idleTimer = null;
+  const armIdle = () => {
+    clearTimeout(idleTimer);
+    if (handMoved && !touching && !moving) idleTimer = setTimeout(() => { handMoved = false; onIdle(); }, IDLE_RETURN_MS);
+  };
+  el.addEventListener('pointerdown', () => { touching = true; clearTimeout(idleTimer); });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { touching = false; armIdle(); }, true);
+  el.addEventListener('wheel', () => { handMoved = true; clearTimeout(idleTimer); }, { passive: true });
+  map.on('dragstart zoomstart', () => { if (touching) handMoved = true; });
+  map.on('moveend', armIdle);
   const showNorth = () => northButton.style.setProperty('--north-angle', `${screenBearing(0, turn)}deg`);
   showNorth();
 
@@ -238,12 +254,21 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
         ...(bottom ? { animate: false } : {}),
       });
     },
-    // Zooms in by `scale` around the visitor when on screen, else around the centre.
-    zoomIn(scale, point) {
+    // Zooms in by `scale` around the visitor when on screen, else around the centre, and keeps that
+    // zoom as home: the view goHome() comes back to.
+    startHome(scale, point) {
       const zoom = map.getZoom() + Math.log2(scale);
+      home = { zoom, center: local(map.getCenter()) };
       const at = point && ll(point);
       if (at && map.getBounds().contains(at)) map.setZoomAround(at, zoom);
       else map.setZoom(zoom);
+    },
+    // Back to the home zoom, on the visitor (centred above a bottom panel `bottom` px tall) or else
+    // on the home centre.
+    goHome(point, bottom = 0) {
+      if (!home) return;
+      const center = point ? map.unproject(map.project(ll(point), home.zoom).add([0, bottom / 2]), home.zoom) : ll(home.center);
+      map.setView(center, home.zoom, { animate: true });
     },
     panTo(point, zoom, bottom = 0) {
       map.setView(ll(point), zoom ?? Math.max(map.getZoom(), 18));
