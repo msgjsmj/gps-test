@@ -412,7 +412,9 @@ body.mode-gps .sim-only, body:not(.mode-gps) .gps-only { display: none; }
 .story-content .card-summary { margin: 0 0 12px; line-height: 1.55; }
 [data-stage="compact"] .story-content { flex: 0 1 auto; padding-bottom: 0; touch-action: none; cursor: pointer; }
 [data-stage="compact"] .story-content .card-summary { margin: 0; font-size: 15px; line-height: 1.52; }
-#palace-story[data-stage="compact"]:not([data-dragging]) .card-body { display: none; }
+#palace-story[data-stage="compact"]:not([data-dragging]) :is(.card-body, .story-support) { display: none; }
+.story-support { margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--body); line-height: 1.6; word-break: keep-all; }
+.story-support a { display: flex; width: fit-content; align-items: center; min-height: 44px; margin-top: 10px; padding: 0 16px; border-radius: 9px; background: var(--brand); color: #fff; font-weight: 700; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) {
   #palace-story[open] { transition: none; }
 }
