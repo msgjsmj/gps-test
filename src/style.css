@@ -65,6 +65,14 @@ button:disabled { opacity: .45; cursor: default; }
 .support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
 .language { position: relative; }
 .language > summary { list-style: none; }
+/* Narrow phones: the picker shows only its flag, so the support button keeps its full label. */
+@media (max-width: 420px) {
+  #language-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 340px) {
+  .bar { gap: 4px; }
+  .brand { font-size: 16px; }
+}
 .language > summary::-webkit-details-marker { display: none; }
 .language > summary::after {
   content: '';
