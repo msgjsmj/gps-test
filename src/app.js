@@ -22,6 +22,7 @@ const copy = () => languageCopy[language];
 
 // Readings older than this are treated as missing rather than silently reused.
 const MAX_FIX_AGE = 30_000;
+const START_ZOOM_IN = 1.5; // the map grows about this much past the start screen (Leaflet snaps to 0.25 zoom steps)
 const MAX_HEADING_AGE = 3_000;
 
 const state = {
@@ -334,7 +335,7 @@ function refresh() {
   const ready = dwell.update(watching ? current : null, Date.now(), aimed ? AREA_DEFAULTS.aimedSpeedup : 1);
   const opened = openedKeys();
   view.setVisited(opened);
-  view.setPosition(obs && { point: obs.point, accuracy: obs.fix.accuracy });
+  view.setPosition(obs && { point: obs.point });
   const heading = freshHeading();
   view.setOrientation({ available: !!heading, headingUp: state.headingUp, bearing: heading?.value });
   renderMapSheet(obs);
@@ -485,8 +486,10 @@ function showLocationEntry(stage) {
   renderMapSheet(observe());
 }
 
+// Every way past the start screen lands here; the map then zooms in from the whole-palace view.
 function leaveLocationEntry() {
   showLocationEntry(null);
+  view.zoomIn(START_ZOOM_IN, observe()?.point);
   restStory();
 }
 
@@ -785,7 +788,6 @@ function updateLanguage() {
   $('#language-name').textContent = strings.languageName;
   $('#open-settings').setAttribute('aria-label', strings.settings);
   $('#preview-close').setAttribute('aria-label', strings.closeSelection);
-  $('#support-close').setAttribute('aria-label', strings.closeDialog);
   renderStory();
   if (locationEntry) showLocationEntry(locationEntry);
   for (const button of document.querySelectorAll('[data-language]')) {
@@ -940,7 +942,7 @@ function bindControls() {
   for (const button of document.querySelectorAll('#open-support, [data-open-support]')) {
     button.addEventListener('click', () => $('#support').showModal());
   }
-  // Both links leave for another site, so any tap closes the dialog: a link, the ×, or the backdrop.
+  // Both links leave for another site, so any tap closes the dialog: either link or the backdrop.
   $('#support').addEventListener('click', (event) => {
     if (event.target === event.currentTarget || event.target.closest('#support a')) event.currentTarget.close();
   });

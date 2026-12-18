@@ -65,9 +65,7 @@ button:disabled { opacity: .45; cursor: default; }
 .support-tiers li > span:first-child { font-size: 20px; text-align: center; }
 .support-tiers li > span:last-child { color: var(--body); font-size: 14px; white-space: nowrap; }
 .support-go { display: flex; justify-content: center; align-items: center; text-decoration: none; }
-#support form { position: relative; }
-#support h2 { margin-right: 40px; text-wrap: balance; word-break: keep-all; }
-.dialog-close { position: absolute; top: 12px; right: 8px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #465e58; font-size: 25px; }
+#support h2 { text-wrap: balance; word-break: keep-all; }
 .language { position: relative; }
 .language > summary { list-style: none; }
 /* Narrow phones: the picker shows only its flag, so the support button keeps its full label. */
@@ -185,6 +183,7 @@ button:disabled { opacity: .45; cursor: default; }
   font-weight: 700;
 }
 .locate-btn::before { content: '◎'; margin-right: 5px; }
+.visitor-heading svg { display: block; width: 88px; height: 88px; }
 .building-label {
   position: absolute;
   left: var(--label-x);

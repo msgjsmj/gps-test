@@ -119,11 +119,19 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
   const illustrationsPane = map.createPane('visitIllustrations');
   illustrationsPane.style.zIndex = 550; // Above footprints, below building labels.
   const illustrationsLayer = L.layerGroup().addTo(map);
+  map.createPane('visitorHeading').style.zIndex = 574; // the facing beam, just under the dot
   map.createPane('visitorPosition').style.zIndex = 575;
   const positionLayer = L.layerGroup().addTo(map);
-  const accuracy = L.polygon([], { pane: 'visitorPosition', color: blue, weight: 1, fillOpacity: 0.10, interactive: false });
+  const beam = L.marker([0, 0], {
+    pane: 'visitorHeading', interactive: false, keyboard: false,
+    icon: L.divIcon({ className: 'visitor-heading', iconSize: [88, 88], html: `<svg viewBox="-44 -44 88 88" aria-hidden="true">
+      <defs><radialGradient id="visitor-beam" cx="0" cy="0" r="44" gradientUnits="userSpaceOnUse">
+        <stop offset="0.2" stop-color="${blue}" stop-opacity="0.7"/><stop offset="1" stop-color="${blue}" stop-opacity="0.05"/></radialGradient></defs>
+      <path d="M0 0 L-22 -38.1 A44 44 0 0 1 22 -38.1 Z" fill="url(#visitor-beam)"/></svg>` }),
+  });
   const dot = L.circleMarker([0, 0], { pane: 'visitorPosition', radius: 7, color: '#fff', weight: 2, fillColor: blue, fillOpacity: 1, interactive: false });
   let placement, boundary, buildings = new Map(), selected = null, fix = null;
+  let facing = null; // true bearing the visitor faces while the compass is fresh, else null
   let turn = 0; // degrees the ground is turned before the camera: 0 north-up, turnFor(heading) heading-up
   let target = 0; // the turn the map eases toward
   let easing = null; // requestAnimationFrame id while easing
@@ -230,6 +238,13 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
         ...(bottom ? { animate: false } : {}),
       });
     },
+    // Zooms in by `scale` around the visitor when on screen, else around the centre.
+    zoomIn(scale, point) {
+      const zoom = map.getZoom() + Math.log2(scale);
+      const at = point && ll(point);
+      if (at && map.getBounds().contains(at)) map.setZoomAround(at, zoom);
+      else map.setZoom(zoom);
+    },
     panTo(point, zoom, bottom = 0) {
       map.setView(ll(point), zoom ?? Math.max(map.getZoom(), 18));
       if (bottom) map.panBy([0, bottom / 2], { animate: false });
@@ -308,6 +323,8 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
     setOrientation({ available, headingUp, bearing }) {
       northButton.disabled = !available;
       northButton.setAttribute('aria-pressed', String(available && headingUp));
+      facing = available ? bearing : null;
+      drawPosition();
       target = available && headingUp ? turnFor(bearing) : 0;
       if (easing || !placement || !shown) return;
       if (target === turn || (target !== 0 && Math.abs(signedGap(target, turn)) < TURN_START)) return;
@@ -358,17 +375,13 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
     },
   };
 
+  // The dot alone, without an accuracy ring; a beam behind it shows the way the visitor faces.
   function drawPosition() {
     if (!fix) return positionLayer.clearLayers();
-    if (!positionLayer.hasLayer(dot)) {
-      accuracy.addTo(positionLayer);
-      dot.addTo(positionLayer);
-    }
-    const [east, north] = fix.point;
-    accuracy.setLatLngs(Array.from({ length: 32 }, (_, index) => {
-      const angle = index * Math.PI / 16;
-      return ll([east + fix.accuracy * Math.cos(angle), north + fix.accuracy * Math.sin(angle)]);
-    }));
+    if (!positionLayer.hasLayer(dot)) dot.addTo(positionLayer);
     dot.setLatLng(ll(fix.point));
+    if (facing == null) return positionLayer.removeLayer(beam);
+    beam.setLatLng(ll(fix.point)).addTo(positionLayer);
+    beam.getElement().firstElementChild.style.transform = `rotate(${screenBearing(facing, turn)}deg)`;
   }
 }
