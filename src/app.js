@@ -781,7 +781,8 @@ function updateLanguage() {
   document.title = strings.brand;
   for (const el of document.querySelectorAll('[data-copy]')) el.textContent = strings[el.dataset.copy];
   $('#map').setAttribute('aria-label', strings.map);
-  $('#language-current').textContent = strings.language;
+  $('#language-flag').textContent = strings.languageFlag;
+  $('#language-name').textContent = strings.languageName;
   $('#open-settings').setAttribute('aria-label', strings.settings);
   $('#preview-close').setAttribute('aria-label', strings.closeSelection);
   renderStory();
