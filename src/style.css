@@ -345,7 +345,7 @@ body.mode-gps .sim-only, body:not(.mode-gps) .gps-only { display: none; }
 #card[data-stage="compact"] :is(#card-body, #card-photo-credit) { grid-column: 1 / -1; }
 #card[data-stage="compact"]:not([data-dragging]) :is(#card-body, #card-photo-credit) { display: none; }
 #card-name { margin: 0 0 12px; font-size: 29px; line-height: 1.25; letter-spacing: -.04em; word-break: keep-all; text-wrap: balance; }
-#card-name:focus, #palace-story-title:focus { outline: none; }
+#card-name:focus, #palace-story-title:focus, #support-title:focus { outline: none; }
 #card-photo figure { margin: 0; }
 #card-photo img { display: block; width: 100%; max-height: 40dvh; object-fit: contain; border-radius: 10px; }
 .card-summary { margin: 12px 0; font-size: 17px; font-weight: 700; line-height: 1.65; word-break: keep-all; }

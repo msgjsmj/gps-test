@@ -940,6 +940,10 @@ function bindControls() {
   for (const button of document.querySelectorAll('#open-support, [data-open-support]')) {
     button.addEventListener('click', () => $('#support').showModal());
   }
+  // Both links leave for another site, so any tap closes the dialog: a link, the ×, or the backdrop.
+  $('#support').addEventListener('click', (event) => {
+    if (event.target === event.currentTarget || event.target.closest('#support a')) event.currentTarget.close();
+  });
   $('#progress').addEventListener('click', () => {
     $('#settings').close();
     renderRecords();
