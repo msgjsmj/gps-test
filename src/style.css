@@ -269,8 +269,7 @@ body.mode-gps .sim-only, body:not(.mode-gps) .gps-only { display: none; }
   -webkit-tap-highlight-color: transparent;
 }
 :is(#card, #palace-story)[data-stage="expanded"] .building-panel-close { top: calc(25px + var(--safe-t)); }
-:is(#card, #palace-story)[data-stage="compact"] .building-panel-close { top: 8px; }
-#palace-story[data-stage="compact"] #story-back { display: none; } /* the story only folds, never closes */
+:is(#card, #palace-story)[data-stage="compact"] .building-panel-close { display: none; } /* bottom panels only fold, never close */
 #palace-story[data-stage="compact"] #palace-story-title { margin-right: 0; }
 #card[open][data-stage="compact"] {
   z-index: 1150;
@@ -296,7 +295,7 @@ body.mode-gps .sim-only, body:not(.mode-gps) .gps-only { display: none; }
 }
 #card[data-stage="compact"] #card-name {
   grid-column: 1 / -1;
-  margin: 0 42px 2px 0;
+  margin: 0 0 2px;
   font-size: 23px;
   text-wrap: wrap;
 }

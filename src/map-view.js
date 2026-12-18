@@ -15,8 +15,11 @@ const gardenFence = { color: '#a1b098', weight: 1, interactive: false };
 const leaderStyle = { color: '#637467', weight: 1, interactive: false };
 const selectedFootprint = { color: blue, weight: 2, fillColor: blue, fillOpacity: 0.42 };
 const visitedFootprint = { opacity: 0, fillOpacity: 0 };
-const MIN_TURN_STEP = 3; // degrees: smaller compass changes leave the heading-up map still
-const angleGap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+// Heading-up eases toward the compass every frame instead of jumping at each reading.
+const TURN_EASE_MS = 140; // time constant: about two thirds of a change shows within this time
+const TURN_START = 1.5; // degrees: a settled map ignores smaller compass wobble
+const TURN_SETTLE = 0.2; // degrees: close enough to stop easing
+const signedGap = (to, from) => ((to - from + 540) % 360) - 180;
 const crs = L.extend({}, L.CRS.Simple, {
   scale: (zoom) => 2 ** (zoom - 17),
   zoom: (scale) => Math.log2(scale) + 17,
@@ -122,6 +125,8 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
   const dot = L.circleMarker([0, 0], { pane: 'visitorPosition', radius: 7, color: '#fff', weight: 2, fillColor: blue, fillOpacity: 1, interactive: false });
   let placement, boundary, buildings = new Map(), selected = null, fix = null;
   let turn = 0; // degrees the ground is turned before the camera: 0 north-up, turnFor(heading) heading-up
+  let target = 0; // the turn the map eases toward
+  let easing = null; // requestAnimationFrame id while easing
   let moving = false; // a drag, zoom or pan is running: turning now would fight it
   let shown = false; // the map has a view to turn
   map.whenReady(() => { shown = true; });
@@ -135,6 +140,19 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
   map.on('moveend', () => { moving = false; });
   const showNorth = () => northButton.style.setProperty('--north-angle', `${screenBearing(0, turn)}deg`);
   showNorth();
+
+  // Redraws every layer at a new turn. The visitor's dot, when on screen, keeps its screen spot.
+  function turnTo(next) {
+    const onScreen = fix && map.getBounds().contains(ll(fix.point));
+    const pivot = onScreen ? fix.point : local(map.getCenter());
+    const before = map.latLngToContainerPoint(ll(pivot));
+    turn = next;
+    for (const update of reprojections) update();
+    drawPosition();
+    map.panBy(map.latLngToContainerPoint(ll(pivot)).subtract(before), { animate: false });
+    showNorth();
+    layoutLabels();
+  }
 
   function layoutLabels() {
     if (!boundary || !Number.isFinite(map.getZoom())) return;
@@ -252,7 +270,8 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
         L.DomEvent.disableClickPropagation(button);
         button.addEventListener('click', () => onBuildingClick(b.id, center));
         const pin = L.marker([0, 0], { keyboard: false, icon: L.divIcon({ html: button, className: 'label-pin', iconSize: [0, 0] }) }).addTo(buildingsLayer);
-        // Illustrations and labels stay upright when the map turns: they move with the building's centre.
+        // Buildings keep the shape and facing they have in the north-up map when the map turns, as do
+        // their labels and illustrations: only their places turn, around the building's centre.
         let illustration = null;
         const artBounds = details.illustrationBounds?.[b.id];
         const artAt = ([lat, lng]) => {
@@ -270,9 +289,13 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
           shape, button, illustration, visited: false, center: null, latlngs: null,
           side: labelSides[b.id] ?? [0, -1], leader: L.polyline([], leaderStyle).addTo(buildingsLayer),
         };
+        const upright = ([lat, lng]) => ([x, y]) => {
+          const [dLat, dLng] = toView(rotate([x - center[0], y - center[1]], placement.rotationDeg));
+          return [lat + dLat, lng + dLng];
+        };
         draw(() => {
           entry.center = ll(center);
-          entry.latlngs = b.footprint.map(ll);
+          entry.latlngs = b.footprint.map(upright(entry.center));
           shape.setLatLngs(entry.latlngs);
           pin.setLatLng(entry.center);
           illustration?.setBounds(L.latLngBounds(artAt(entry.center)));
@@ -281,23 +304,22 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
       }
     },
     // Heading-up turns the ground so `bearing` (true north degrees) points straight up; north-up
-    // (or no compass) turns it back. The visitor's dot, when on screen, keeps its screen position.
+    // (or no compass) turns it back. The map eases there frame by frame.
     setOrientation({ available, headingUp, bearing }) {
       northButton.disabled = !available;
       northButton.setAttribute('aria-pressed', String(available && headingUp));
-      const next = available && headingUp ? turnFor(bearing) : 0;
-      if (!placement || moving || !shown) return;
-      if (next === turn || (next !== 0 && angleGap(next, turn) < MIN_TURN_STEP)) return;
-      const onScreen = fix && map.getBounds().contains(ll(fix.point));
-      const pivot = onScreen ? fix.point : local(map.getCenter());
-      const zoom = map.getZoom();
-      const offset = map.project(ll(pivot), zoom).subtract(map.project(map.getCenter(), zoom));
-      turn = next;
-      for (const update of reprojections) update();
-      this.setPosition(fix);
-      map.setView(map.unproject(map.project(ll(pivot), zoom).subtract(offset), zoom), zoom, { animate: false });
-      showNorth();
-      layoutLabels();
+      target = available && headingUp ? turnFor(bearing) : 0;
+      if (easing || !placement || !shown) return;
+      if (target === turn || (target !== 0 && Math.abs(signedGap(target, turn)) < TURN_START)) return;
+      let last = performance.now();
+      const step = (now) => {
+        const gap = signedGap(target, turn);
+        const settled = Math.abs(gap) < TURN_SETTLE;
+        if (!moving) turnTo(settled ? target : turn + gap * (1 - Math.exp(-(now - last) / TURN_EASE_MS)));
+        last = now;
+        easing = settled && !moving ? null : requestAnimationFrame(step);
+      };
+      easing = requestAnimationFrame(step);
     },
     setVisited(ids) {
       let changed = false;
@@ -332,18 +354,21 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTur
     },
     setPosition(next) {
       fix = next;
-      if (!fix) return positionLayer.clearLayers();
-      if (!positionLayer.hasLayer(dot)) {
-        accuracy.addTo(positionLayer);
-        dot.addTo(positionLayer);
-      }
-      const center = ll(fix.point);
-      const [east, north] = fix.point;
-      accuracy.setLatLngs(Array.from({ length: 32 }, (_, index) => {
-        const angle = index * Math.PI / 16;
-        return ll([east + fix.accuracy * Math.cos(angle), north + fix.accuracy * Math.sin(angle)]);
-      }));
-      dot.setLatLng(center);
+      drawPosition();
     },
   };
+
+  function drawPosition() {
+    if (!fix) return positionLayer.clearLayers();
+    if (!positionLayer.hasLayer(dot)) {
+      accuracy.addTo(positionLayer);
+      dot.addTo(positionLayer);
+    }
+    const [east, north] = fix.point;
+    accuracy.setLatLngs(Array.from({ length: 32 }, (_, index) => {
+      const angle = index * Math.PI / 16;
+      return ll([east + fix.accuracy * Math.cos(angle), north + fix.accuracy * Math.sin(angle)]);
+    }));
+    dot.setLatLng(ll(fix.point));
+  }
 }
