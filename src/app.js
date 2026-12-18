@@ -40,6 +40,7 @@ const state = {
   gps: { fix: null, error: null, stop: null, centered: false, lastAt: 0, staleBefore: 0, droppedCached: false, watchedAt: 0, lastFixAt: 0 },
   compass: { reading: null, stop: null, denied: false, startedAt: 0 },
   placing: false, // the placement bar is open: map taps move the layout
+  headingUp: false, // the visitor asked for a heading-up map; it turns only while there is a compass reading
   visits: [], // records: area openings (and shots from before 2026-10-20), metadata only
 };
 
@@ -50,15 +51,15 @@ const rearm = () => (dwell = createDwell(AREA_DEFAULTS.dwellMs));
 let selectedBuilding = null;
 let activeGuide = null;
 let returnToCompactGuide = false;
-let returnToCompactStory = false;
-let returnStoryFocus = false;
 let locationEntry = null;
 const storySheet = createStorySheet($('#palace-story'), {
   expandOnContentTap: true,
   onExpand: () => showStory(),
-  onCollapse: () => leaveStory({ compact: true }),
-  onDismiss: (event) => leaveStory({ keyboard: event.type !== 'click' || event.detail === 0 }),
-  labels: () => ({ readMore: copy().readMore, collapse: copy().collapseStory, close: copy().closeToMap }),
+  onCollapse: () => leaveStory(),
+  // The story never closes by hand: it is the map's resting panel, with no other way back to it.
+  // × (shown only when expanded), Escape and the dialog's cancel all fold it back to its compact rest.
+  onDismiss: () => leaveStory(),
+  labels: () => ({ readMore: copy().readMore, collapse: copy().collapseStory, close: copy().collapseStory }),
 });
 const guideSheet = createStorySheet($('#card'), {
   building: true,
@@ -83,6 +84,12 @@ const view = createMapView($('#map'), {
     if (obs) return view.panTo(obs.point, undefined, storySheet.inset() + guideSheet.inset());
     if (state.mode === 'gps') requestLocation();
     else showLocationEntry('intro');
+  },
+  onTurn() {
+    state.headingUp = !state.headingUp;
+    const obs = observe();
+    if (state.headingUp && obs) view.panTo(obs.point, undefined, storySheet.inset() + guideSheet.inset());
+    refresh();
   },
 });
 
@@ -198,6 +205,12 @@ function resetPlacement() {
 
 // ---- observation: what the sensors say right now -------------------------
 
+// The compass reading while it is recent; only the GPS mode has one.
+function freshHeading(now = Date.now()) {
+  const r = state.mode === 'gps' ? state.compass.reading : null;
+  return r && now - r.at <= MAX_HEADING_AGE ? r : null;
+}
+
 // Raw world values plus their local-frame form, or null without a usable position.
 // heading.value is a TRUE-north bearing (magnetic readings are corrected by the
 // area's declination); simulation has none, so it judges by position only.
@@ -213,11 +226,7 @@ function observe() {
     fix = state.gps.fix;
     if (!fix || now - fix.receivedAt > MAX_FIX_AGE) return null;
   }
-  let heading = null;
-  if (state.mode === 'gps') {
-    const r = state.compass.reading;
-    if (r && now - r.at <= MAX_HEADING_AGE) heading = r;
-  }
+  const heading = freshHeading(now);
   return {
     fix,
     heading,
@@ -227,8 +236,8 @@ function observe() {
   };
 }
 
-// Both judgments every time: position alone picks the area (see locate), position+heading (when
-// there is a heading) only speeds its opening up; both are recorded so they can be compared later.
+// Both judgments every time: locateBuilding (areas.js) weighs the position candidates by the
+// position+heading judgment when there is a heading; both are recorded so they can be compared later.
 // The live check reuses results while inputs are unchanged (heading in 2° steps); an opening is
 // recorded with an exact judgment.
 const cache = { position: { key: '', result: null }, heading: { key: '', result: null } };
@@ -253,7 +262,6 @@ function judgeBoth(obs, { preview = false } = {}) {
   return { position, heading };
 }
 
-// Location wins the building; heading can only shorten that building's wait.
 const currentTest = () => testContext({ mode: state.mode === 'map' ? 'gps' : state.mode, placement: state.placement, blind: false }, state.area.anchor);
 const currentOpenings = () => state.visits.filter((v) => v.kind === 'open' && testContext(v, state.area.anchor) === currentTest());
 const visitedBuilding = (v) => state.buildingGuide[v.buildingId] ? v.buildingId : null;
@@ -324,6 +332,8 @@ function refresh() {
   const opened = openedKeys();
   view.setVisited(opened);
   view.setPosition(obs && { point: obs.point, accuracy: obs.fix.accuracy });
+  const heading = freshHeading();
+  view.setOrientation({ available: !!heading, headingUp: state.headingUp, bearing: heading?.value });
   renderMapSheet(obs);
   if (ready && !opened.has(ready)) openBuilding(ready, obs, p, aimed);
 }
@@ -513,11 +523,11 @@ function openBuilding(key, obs, p, aimed) {
     regionParams: structuredClone(REGION_DEFAULTS),
     areaParams: structuredClone(AREA_DEFAULTS),
     judgments: { position: summarize(j.position), heading: summarize(j.heading) },
-    used: 'position', // which judgment picked the building
+    used: obs.heading ? 'position*heading' : 'position', // position weighted by heading when there is one (areas.js)
     aimed, // the heading agreed at that moment, so the dwell ran faster
     buildingId: key,
     placeId: key,
-    placeP: p, // the building's position-only chance in the live judgment that opened it
+    placeP: p, // the building's combined chance (locateBuilding) in the live judgment that opened it
     blind: false,
   };
   state.visits.push(record);
@@ -722,8 +732,7 @@ function closeGuide() {
 }
 
 // With nothing else at the bottom of the map (no location prompt, building, guide or notice),
-// the palace story rests there. Called on each return to that state, so its × still hides it
-// until the visitor next comes back. Called by the actions that end there, not by closeGuide:
+// the palace story rests there. Called by the actions that end there, not by closeGuide:
 // closing a guide to select another building passes through an empty bottom for a moment.
 function restStory() {
   const idle = state.palaceStory && !locationEntry && !activeGuide && !selectedBuilding && !state.placing &&
@@ -738,25 +747,10 @@ function showStory({ addHistory = true } = {}) {
   if (addHistory) history.pushState({ story: true }, '');
 }
 
-function leaveStory({ compact = false, keyboard = false } = {}) {
-  if (storySheet.stage() === 'closing') return;
-  if (history.state?.story) {
-    returnToCompactStory = compact;
-    returnStoryFocus = keyboard;
-    history.back();
-  } else {
-    closeStory(keyboard);
-  }
-}
-
-function closeStory(keyboard = false) {
-  storySheet.close({ animate: true }).then(() => {
-    if (keyboard && storySheet.stage() === 'closed' && !activeGuide) {
-      $('.story-map-btn').focus({ preventScroll: true });
-    }
-    rearm();
-    refresh();
-  });
+function leaveStory() {
+  if (storySheet.stage() !== 'expanded') return;
+  if (history.state?.story) history.back(); // popstate folds it
+  else storySheet.compact();
 }
 
 function renderStory() {
@@ -776,7 +770,6 @@ function updateLanguage() {
   $('#map').setAttribute('aria-label', strings.map);
   $('#language-current').textContent = strings.language;
   $('#open-settings').setAttribute('aria-label', strings.settings);
-  $('.story-map-btn').hidden = !state.palaceStory;
   $('#preview-close').setAttribute('aria-label', strings.closeSelection);
   renderStory();
   if (locationEntry) showLocationEntry(locationEntry);
@@ -885,7 +878,6 @@ function bindControls() {
     setMode(preview ? 'sim' : 'map');
     leaveLocationEntry();
   });
-  $('.story-map-btn').addEventListener('click', () => storySheet.compact());
   $('#preview-action').addEventListener('click', () => previewAction?.());
   $('#preview-close').addEventListener('click', closeBuildingPreview);
   $('#map-sheet').addEventListener('keydown', (event) => {
@@ -900,12 +892,7 @@ function bindControls() {
     document.body.style.setProperty('--entry-height', `${$('#location-entry').offsetHeight}px`);
   }).observe($('#location-entry'));
   window.addEventListener('popstate', (event) => {
-    if (storySheet.stage() === 'expanded' && !event.state?.story) {
-      if (returnToCompactStory) storySheet.compact();
-      else closeStory(returnStoryFocus);
-      returnToCompactStory = false;
-      returnStoryFocus = false;
-    }
+    if (storySheet.stage() === 'expanded' && !event.state?.story) storySheet.compact();
     if (returnToCompactGuide && activeGuide && !event.state?.guide) {
       returnToCompactGuide = false;
       guideSheet.compact();

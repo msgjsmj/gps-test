@@ -1,5 +1,6 @@
 // Leaflet display. Geometry stays in the placement's local metre coordinates.
 import { centroid, pointInPolygon, rotate } from './geo.js';
+import { fromView, screenBearing, toView, turnFor } from './camera.js';
 
 const L = window.L;
 const blue = '#1657c6';
@@ -14,9 +15,8 @@ const gardenFence = { color: '#a1b098', weight: 1, interactive: false };
 const leaderStyle = { color: '#637467', weight: 1, interactive: false };
 const selectedFootprint = { color: blue, weight: 2, fillColor: blue, fillOpacity: 0.42 };
 const visitedFootprint = { opacity: 0, fillOpacity: 0 };
-// An affine view of the local map. Leaflet uses screen-space map units so paths,
-// position and rectangular illustrations share the same zoom and pan animation.
-const camera = { shear: 0.30, tilt: 0.17, depth: 0.56 };
+const MIN_TURN_STEP = 3; // degrees: smaller compass changes leave the heading-up map still
+const angleGap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 const crs = L.extend({}, L.CRS.Simple, {
   scale: (zoom) => 2 ** (zoom - 17),
   zoom: (scale) => Math.log2(scale) + 17,
@@ -78,21 +78,27 @@ function labelLeader(edge, label, center) {
   return [from, closest(label, from)];
 }
 
-export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
+export function createMapView(el, { onMapClick, onBuildingClick, onLocate, onTurn }) {
   const map = L.map(el, { crs, zoomControl: false, minZoom: 14, maxZoom: 21, zoomSnap: 0.25 });
   map.attributionControl.setPrefix(false);
   map.attributionControl.addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors');
   const heritageCredit = (name) => `<a href="https://royal.khs.go.kr/ROYAL/contents/R701000000.do?schGroupCode=dsg">${name}</a>`;
   let heritageName = null;
 
+  // The north arrow doubles as the north-up / heading-up toggle, enabled while there is a compass.
   const north = L.control({ position: 'topright' });
   north.onAdd = () => {
-    const marker = L.DomUtil.create('span', 'map-north');
-    marker.textContent = 'N';
-    marker.setAttribute('aria-hidden', 'true');
-    return marker;
+    const button = L.DomUtil.create('button', 'map-north');
+    button.type = 'button';
+    button.textContent = 'N';
+    button.disabled = true;
+    button.setAttribute('aria-pressed', 'false');
+    L.DomEvent.disableClickPropagation(button);
+    L.DomEvent.on(button, 'click', onTurn);
+    return button;
   };
   north.addTo(map);
+  const northButton = north.getContainer();
 
   const locate = L.control({ position: 'bottomleft' });
   locate.onAdd = () => {
@@ -114,17 +120,21 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
   const positionLayer = L.layerGroup().addTo(map);
   const accuracy = L.polygon([], { pane: 'visitorPosition', color: blue, weight: 1, fillOpacity: 0.10, interactive: false });
   const dot = L.circleMarker([0, 0], { pane: 'visitorPosition', radius: 7, color: '#fff', weight: 2, fillColor: blue, fillOpacity: 1, interactive: false });
-  let placement, boundary, buildings = new Map(), selected = null;
+  let placement, boundary, buildings = new Map(), selected = null, fix = null;
+  let turn = 0; // degrees the ground is turned before the camera: 0 north-up, turnFor(heading) heading-up
+  let moving = false; // a drag, zoom or pan is running: turning now would fight it
+  let shown = false; // the map has a view to turn
+  map.whenReady(() => { shown = true; });
+  const reprojections = []; // redraws every layer from its local coordinates after a turn
 
-  const ll = (p) => {
-    const [east, north] = rotate(p, placement.rotationDeg);
-    return [camera.depth * north - camera.tilt * east, east + camera.shear * north];
-  };
-  const local = ({ lat, lng }) => {
-    const north = (lat + camera.tilt * lng) / (camera.depth + camera.tilt * camera.shear);
-    return rotate([lng - camera.shear * north, north], -placement.rotationDeg);
-  };
+  const ll = (p) => toView(rotate(p, placement.rotationDeg), turn);
+  const local = (latlng) => rotate(fromView(latlng, turn), -placement.rotationDeg);
+  const draw = (update) => { reprojections.push(update); update(); };
   map.on('click', (event) => onMapClick(local(event.latlng)));
+  map.on('movestart', () => { moving = true; });
+  map.on('moveend', () => { moving = false; });
+  const showNorth = () => northButton.style.setProperty('--north-angle', `${screenBearing(0, turn)}deg`);
+  showNorth();
 
   function layoutLabels() {
     if (!boundary || !Number.isFinite(map.getZoom())) return;
@@ -212,18 +222,25 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
       illustrationsLayer.clearLayers();
       buildings = new Map();
       selected = null;
-      boundary = L.polygon((details.displayBoundary ?? area.boundary).map(ll), palaceGround).addTo(buildingsLayer);
-      L.polygon(details.plazas.map((polygon) => [polygon.map(ll)]), plaza).addTo(buildingsLayer);
-      L.polyline(details.paths.map((path) => path.map(ll)), walkway).addTo(buildingsLayer);
-      L.polyline(details.passages.map((path) => path.map(ll)), passage).addTo(buildingsLayer);
-      L.polygon(details.planting.map((polygon) => [polygon.map(ll)]), planting).addTo(buildingsLayer);
-      L.polygon(details.water.map((polygon) => [polygon.map(ll)]), water).addTo(buildingsLayer);
-      L.polyline(details.fences.map((path) => path.map(ll)), gardenFence).addTo(buildingsLayer);
+      reprojections.length = 0;
+      const line = (points) => points.map(ll);
+      const polygons = (list) => list.map((points) => [line(points)]);
+      const lines = (list) => list.map(line);
+      const ground = (make, style, latlngs) => {
+        const layer = make([], style).addTo(buildingsLayer);
+        draw(() => layer.setLatLngs(latlngs()));
+        return layer;
+      };
+      boundary = ground(L.polygon, palaceGround, () => line(details.displayBoundary ?? area.boundary));
+      ground(L.polygon, plaza, () => polygons(details.plazas));
+      ground(L.polyline, walkway, () => lines(details.paths));
+      ground(L.polyline, passage, () => lines(details.passages));
+      ground(L.polygon, planting, () => polygons(details.planting));
+      ground(L.polygon, water, () => polygons(details.water));
+      ground(L.polyline, gardenFence, () => lines(details.fences));
       for (const b of list) {
         const center = centroid(b.footprint);
-        const latlng = ll(center);
-        const latlngs = b.footprint.map(ll);
-        const shape = L.polygon(latlngs, footprint)
+        const shape = L.polygon([], footprint)
           .on('click', (event) => {
             L.DomEvent.stopPropagation(event);
             onBuildingClick(b.id, local(event.latlng));
@@ -234,23 +251,53 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
         button.dataset.building = b.id;
         L.DomEvent.disableClickPropagation(button);
         button.addEventListener('click', () => onBuildingClick(b.id, center));
-        L.marker(latlng, { keyboard: false, icon: L.divIcon({ html: button, className: 'label-pin', iconSize: [0, 0] }) }).addTo(buildingsLayer);
+        const pin = L.marker([0, 0], { keyboard: false, icon: L.divIcon({ html: button, className: 'label-pin', iconSize: [0, 0] }) }).addTo(buildingsLayer);
+        // Illustrations and labels stay upright when the map turns: they move with the building's centre.
         let illustration = null;
         const artBounds = details.illustrationBounds?.[b.id];
-        if (artBounds) {
-          const [lat, lng] = latlng;
+        const artAt = ([lat, lng]) => {
           const [left, top, right, bottom] = artBounds;
+          return [[lat - bottom, lng + left], [lat - top, lng + right]];
+        };
+        if (artBounds) {
           illustration = L.imageOverlay(new URL(`../assets/map/${b.id}.svg`, import.meta.url).href,
-            [[lat - bottom, lng + left], [lat - top, lng + right]], {
+            artAt([0, 0]), {
               pane: 'visitIllustrations', className: `visit-illustration visit-illustration-${b.id}`,
               alt: '', interactive: true, bubblingMouseEvents: false,
             }).on('click', (event) => onBuildingClick(b.id, local(event.latlng)));
         }
-        buildings.set(b.id, {
-          shape, button, illustration, visited: false, center: latlng, latlngs,
+        const entry = {
+          shape, button, illustration, visited: false, center: null, latlngs: null,
           side: labelSides[b.id] ?? [0, -1], leader: L.polyline([], leaderStyle).addTo(buildingsLayer),
+        };
+        draw(() => {
+          entry.center = ll(center);
+          entry.latlngs = b.footprint.map(ll);
+          shape.setLatLngs(entry.latlngs);
+          pin.setLatLng(entry.center);
+          illustration?.setBounds(L.latLngBounds(artAt(entry.center)));
         });
+        buildings.set(b.id, entry);
       }
+    },
+    // Heading-up turns the ground so `bearing` (true north degrees) points straight up; north-up
+    // (or no compass) turns it back. The visitor's dot, when on screen, keeps its screen position.
+    setOrientation({ available, headingUp, bearing }) {
+      northButton.disabled = !available;
+      northButton.setAttribute('aria-pressed', String(available && headingUp));
+      const next = available && headingUp ? turnFor(bearing) : 0;
+      if (!placement || moving || !shown) return;
+      if (next === turn || (next !== 0 && angleGap(next, turn) < MIN_TURN_STEP)) return;
+      const onScreen = fix && map.getBounds().contains(ll(fix.point));
+      const pivot = onScreen ? fix.point : local(map.getCenter());
+      const zoom = map.getZoom();
+      const offset = map.project(ll(pivot), zoom).subtract(map.project(map.getCenter(), zoom));
+      turn = next;
+      for (const update of reprojections) update();
+      this.setPosition(fix);
+      map.setView(map.unproject(map.project(ll(pivot), zoom).subtract(offset), zoom), zoom, { animate: false });
+      showNorth();
+      layoutLabels();
     },
     setVisited(ids) {
       let changed = false;
@@ -265,7 +312,8 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
       }
       if (changed) layoutLabels();
     },
-    setLanguage(name, { locate, museum, heritageCredit: credit }) {
+    setLanguage(name, { locate, museum, heritageCredit: credit, headingUp }) {
+      northButton.setAttribute('aria-label', headingUp);
       if (heritageName) map.attributionControl.removeAttribution(heritageCredit(heritageName));
       map.attributionControl.addAttribution(heritageCredit(credit));
       heritageName = credit;
@@ -282,7 +330,8 @@ export function createMapView(el, { onMapClick, onBuildingClick, onLocate }) {
         if (item) styleBuilding(key, item);
       }
     },
-    setPosition(fix) {
+    setPosition(next) {
+      fix = next;
       if (!fix) return positionLayer.clearLayers();
       if (!positionLayer.hasLayer(dot)) {
         accuracy.addTo(positionLayer);

@@ -120,23 +120,6 @@ button:disabled { opacity: .45; cursor: default; }
 }
 #map { min-height: 0; background: #eff2eb; }
 #map .leaflet-bottom { bottom: max(calc(var(--sheet-height, 0px) + var(--entry-height, 0px) + var(--story-inset, 0px) + var(--building-inset, 0px)), var(--safe-b)); }
-.story-map-btn {
-  position: fixed;
-  top: calc(var(--safe-t) + var(--nav-height) + 3px);
-  left: var(--gutter);
-  z-index: 1010;
-  min-height: 44px;
-  padding: 0 3px;
-  border: 0;
-  background: transparent;
-  color: var(--brand);
-  font-size: 14px;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-body:has(#map[inert], #location-entry:not([hidden]), #palace-story[open], #card[open], #map-sheet:not([hidden])) .story-map-btn,
-body.placing .story-map-btn { display: none; }
 #map .leaflet-control-attribution {
   background: #f3f4f0e8;
   color: #43524a;
@@ -145,21 +128,30 @@ body.placing .story-map-btn { display: none; }
 #map .leaflet-control-attribution a { color: inherit; }
 .map-north {
   display: grid;
+  place-content: center;
   justify-items: center;
   gap: 1px;
-  margin: 14px;
+  width: 44px;
+  height: 44px;
+  margin: 3px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
   color: #4b5f54;
   font-size: 11px;
   font-weight: 700;
-  pointer-events: none;
 }
+.map-north:disabled { color: #4b5f54; }
+.map-north:not(:disabled) { border-color: var(--line); background: var(--paper); }
+.map-north[aria-pressed="true"] { border-color: var(--brand); color: var(--brand); }
 .map-north::after {
   content: '';
   width: 9px;
   height: 13px;
   background: currentColor;
   clip-path: polygon(50% 0, 100% 100%, 50% 75%, 0 100%);
-  transform: rotate(28deg);
+  transform: rotate(var(--north-angle));
 }
 .locate-btn {
   min-height: 44px;
@@ -278,6 +270,8 @@ body.mode-gps .sim-only, body:not(.mode-gps) .gps-only { display: none; }
 }
 :is(#card, #palace-story)[data-stage="expanded"] .building-panel-close { top: calc(25px + var(--safe-t)); }
 :is(#card, #palace-story)[data-stage="compact"] .building-panel-close { top: 8px; }
+#palace-story[data-stage="compact"] #story-back { display: none; } /* the story only folds, never closes */
+#palace-story[data-stage="compact"] #palace-story-title { margin-right: 0; }
 #card[open][data-stage="compact"] {
   z-index: 1150;
   width: min(680px, 100%);

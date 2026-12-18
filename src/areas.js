@@ -1,7 +1,7 @@
 // Areas a visitor unlocks by walking: one per place description that has buildings in the
 // layout (e.g. 즉조당 일원 = 즉조당·석어당·준명당). An area's chance in a judgment is the sum
-// of its buildings' chances. Position alone says which area the visitor is in; it opens after a
-// dwell, which runs faster while the heading agrees (the phone points at that area). Pure functions only.
+// of its buildings' chances. Position, weighted by the phone's heading, says which building the
+// visitor is at; it opens after a dwell, which runs faster while the heading agrees. Pure functions only.
 
 export const AREA_DEFAULTS = {
   // Position-only judgments spread their weight (samples outside every zone vote for nothing), so
@@ -11,6 +11,11 @@ export const AREA_DEFAULTS = {
   dwellMs: 3000, // in an area by position: GPS jitter at its edge must not open it
   aimProbability: 0.5, // the position+heading judgment must lead the same area this clearly to count as aiming
   aimedSpeedup: 2, // aiming runs the dwell this many times faster: 1.5 s
+  // Each position chance is weighted by (headingFloor + heading chance). The floor keeps position in
+  // charge: a compass pointing at B overturns a position lead of A only while P_A < P_B x (1 + floor) / floor,
+  // 5x at 0.25. Field test 2026-10-20 replayed (35 blind shots): floors 0.1 to 0.25 pick the right
+  // building 22/35 against 18/35 for position alone; 0.3 and above drop to 21/35.
+  headingFloor: 0.25,
 };
 
 // Areas in the guide's order; places with no building here (e.g. 중명전, outside the walls) are left out.
@@ -50,10 +55,12 @@ export function createDwell(dwellMs) {
   };
 }
 
-// Position chooses a single building. Heading accelerates the same candidate without
-// changing its identity, so dwell resets whenever the position winner changes.
+// Position proposes the candidates; the heading reorders them within what position allows. The combined
+// chances are renormalized over the position candidates and keep position's share of the palace, so the
+// minProbability bar means the same with or without a compass. Without a heading, position alone decides.
 export function locateBuilding({ position, heading }) {
-  const lead = position.ranked[0];
+  const ranked = heading ? weighByHeading(position.ranked, heading.ranked) : position.ranked;
+  const lead = ranked[0];
   const current = lead?.p >= AREA_DEFAULTS.minProbability ? lead.id : null;
   const aim = heading?.ranked[0];
   return {
@@ -61,4 +68,12 @@ export function locateBuilding({ position, heading }) {
     p: lead?.p ?? 0,
     aimed: !!current && aim?.id === current && aim.p >= AREA_DEFAULTS.aimProbability,
   };
+}
+
+function weighByHeading(positionRanked, headingRanked) {
+  const toward = new Map(headingRanked.map(({ id, p }) => [id, p]));
+  const weighed = positionRanked.map(({ id, p }) => ({ id, w: p * (AREA_DEFAULTS.headingFloor + (toward.get(id) ?? 0)) }));
+  const total = weighed.reduce((s, { w }) => s + w, 0);
+  const share = positionRanked.reduce((s, { p }) => s + p, 0);
+  return weighed.map(({ id, w }) => ({ id, p: total ? (w / total) * share : 0 })).sort((a, b) => b.p - a.p);
 }
