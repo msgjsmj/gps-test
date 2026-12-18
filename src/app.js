@@ -785,6 +785,7 @@ function updateLanguage() {
   $('#language-name').textContent = strings.languageName;
   $('#open-settings').setAttribute('aria-label', strings.settings);
   $('#preview-close').setAttribute('aria-label', strings.closeSelection);
+  $('#support-close').setAttribute('aria-label', strings.closeDialog);
   renderStory();
   if (locationEntry) showLocationEntry(locationEntry);
   for (const button of document.querySelectorAll('[data-language]')) {

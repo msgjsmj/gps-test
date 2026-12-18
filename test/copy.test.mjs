@@ -19,3 +19,12 @@ for (const [name, table] of Object.entries({ languageCopy, locationCopy })) {
     }
   });
 }
+
+// A data-copy key with no string leaves its element showing "undefined" after a language switch.
+test('every data-copy key in index.html has a string', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const keys = [...html.matchAll(/data-copy="([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(keys.length);
+  for (const key of keys) assert.ok(key in languageCopy.ko, `missing copy key ${key}`);
+});
